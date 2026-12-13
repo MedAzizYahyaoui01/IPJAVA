@@ -1,0 +1,183 @@
+# SmartPark: project status
+
+## Progress (plan: `PLAN.md` §5)
+
+| Step | State | Tests | Notes |
+|---|---|---|---|
+| 0. Restructure in the teacher's style | ✅ done 2026-12-13 | 12 / 12 pass | No logic change: the `--demo` output is identical, line for line, to before |
+| 1. M1 Users & authentication | next | | |
+| 2. M2 Parking infrastructure | | | |
+| 3. M3 Sensors | | | |
+| 4. M4 Reservation | | | |
+| 5. M5 Access control | | | |
+| 6. M6 Billing & payment | | | |
+| 7. M7 Analytics | | | |
+| 8. M8 Notifications | | | |
+| 9. README + teacher Q&A | | | |
+
+### Step 0 changes
+- Packages by layer: `model` (12 classes), `service` (7 interfaces), `service.impl`
+  (7 `…Impl` classes), `controller` (`ConsoleController`), and the root package
+  (`SmartParkApplication`, which replaces `App`).
+- `Snapshot` moved out of `AnalyticsService` into `model`. `occupancyRate` is now an instance
+  method, because an interface method can't be static and overridden.
+- Tests moved to `service/impl/…ImplTest`, renamed `method_shouldX_whenY`, written with
+  `@BeforeEach`, Arrange/Act/Assert and AssertJ `assertThat`.
+- `pom.xml`: H2 removed, AssertJ 3.26.0 added (test scope), `exec` main class updated.
+- README: run commands and module table corrected (full rewrite in step 9).
+- The bugs in §3 below are still open. Each one is fixed in the step listed in `PLAN.md` §5.
+
+---
+
+# Baseline audit (before any change)
+
+Audit of the existing code against the spec, done 2026-12-13. Class and package names below
+are the **old** ones (`auth.UserService`, `App`, …); step 0 moved them as described above.
+
+- **Spec:** `C:\Users\MSI\Downloads\SmartPark_Project_Evaluation.pdf` (7 pages). It is *not* in
+  the project folder: `Java/Project_evaluation.pdf` is only the teacher's 7-question template.
+- **Code:** `src/` at the project root, package `tn.epi.smartparking`, branch `develop`
+  (3 commits, last one 2026-11-15). 19 main classes + 3 test classes, about 960 lines.
+
+Status words: **DONE** = works and matches the spec · **PARTLY** = some of it exists, or it
+exists in a service but nothing in the app uses it · **MISSING** = no code ·
+**BROKEN** = exists but gives wrong results in normal use.
+
+## 1. Summary
+
+- It **compiles** (JDK 21, Maven Wrapper 3.9.9), the **12 tests pass**, and the scripted
+  demo (`--demo`) runs from start to end.
+- **The interactive menu is almost empty**: live map, run demo, quit. Everything else can only
+  be seen in the scripted demo, or is a service method that nothing calls.
+- **No repository layer**: data is stored inside the services and in `ParkingLot`.
+- **The spot state machine (6.3) is not enforced**: any code can set any status.
+- Result for the 29 features: **9 DONE, 17 PARTLY, 3 MISSING, 0 BROKEN**. There are 8 bugs at
+  the edges, listed in §3. Nothing is broken on the main path.
+
+## 2. Build and tests
+
+| Check | Result |
+|---|---|
+| `mvnw clean test` with JDK 21 | BUILD SUCCESS. 19 + 3 files compiled, **12 tests, 0 failures, 0 errors** |
+| `mvnw compile exec:java -Dexec.args="--demo"` (README command) | Works |
+| Interactive menu | Works (3 options), but crashes in one case, see bug 1 |
+| `java` on PATH (JDK 17.0.12) | **Fails**: `UnsupportedClassVersionError` (class file 65 = Java 21). `JAVA_HOME` (already JDK 21) and the IntelliJ project SDK must point to JDK 21 |
+
+Tests that exist: `BillingServiceTest` (6), `ReservationServiceTest` (4), `SensorServiceTest` (2).
+No tests for `UserService`, `AccessService`, `AnalyticsService`, `ParkingLot`, or the spot state rules.
+
+## 3. Bugs found
+
+| # | Bug | Where | How I checked |
+|---|---|---|---|
+| 1 | Choosing "2. Run demo" twice **crashes the program**: `IllegalStateException: Email already used` is not caught. The menu has no error handling at all | `App.java:52`, `App.java:98` | Ran the menu with input `2, 2` → stack trace, exit code 1 |
+| 2 | **Daily cap off by one**: a stay of exactly 24 h costs 30.00 TND instead of 15.00 (`days = hours / 24` counts a 2nd day) | `BillingService.java:39` | jshell: 23 h → 15.0, **24 h → 30.0**, 25 h → 30.0 |
+| 3 | **Illegal state changes are accepted** (spec 6.3): a sensor event on an OUT_OF_SERVICE spot turns it OCCUPIED or FREE, but only an agent may bring it back. `ParkingSpot.setStatus` is public and is called from 5 places with no check | `ParkingSpot.java:28`, `SensorService.java:27-30` | jshell: OUT_OF_SERVICE + CarDetected → OCCUPIED; OUT_OF_SERVICE + CarLeft → FREE |
+| 4 | At the entry, a reservation for the plate is used up **whatever its time** (tomorrow's booking counts today). After that it leaves the active list, so if the car parks elsewhere the spot stays RESERVED forever, because expiry no longer sees it | `ReservationService.checkIn` (l.56), `AccessService.enter` (l.29) | Reading the code |
+| 5 | A plate that enters twice silently replaces its open session (no "already inside" check) | `AccessService.enter` (l.33) | Reading the code |
+| 6 | `createStaff` does not check for an existing email, so it overwrites that account | `UserService.java:22` | Reading the code |
+| 7 | Mixed decimal separators in the output: `Paid 5,25 TND by cash, change 4.75 TND`. `formatted`/`printf` follow the French locale, string concatenation does not | `BillingService.java:54`, `App.java:79` | Seen in the demo output |
+| 8 | The "Car park FULL" alert is sent again on every sensor event while the car park stays full | `SensorService.java:38` | Reading the code |
+
+Also unused: the H2 dependency in `pom.xml`. Never called by the app: `Role.includes`,
+`UserService.login`, `createStaff`, `ParkingLot.freeSpots`, `removeSpot`,
+`ReservationService.cancel`, `expireOverdue` (tests only), `activeReservations`,
+`AccessService.vehiclesInside`, `AnalyticsService.suggestedMultiplier`, `addHistory`.
+
+## 4. Architecture compared with the spec
+
+| The spec asks for | What exists |
+|---|---|
+| Layers: model / repository / service / UI | One package per module (`auth`, `parking`, `sensor`, …), each mixing model and service. **No repository layer**: a `HashMap` in `UserService`, a `List` in `ReservationService`, a `Map` in `AccessService`, the spots inside `ParkingLot` |
+| Console menu UI | `App.java`: 3-option menu + a scripted demo. No login, no menu per role |
+| In-memory storage first, JDBC later | In memory. H2 is in the pom but unused |
+| A sensor simulator | None. The demo builds sensor events by hand |
+| Java 21: records, sealed interfaces, pattern-matching `switch`, record patterns | All present: 9 records, 3 sealed interfaces (`SensorEvent`, `ParkingSession`, `PaymentMethod`), 2 pattern switches (`SensorService.handle`, `BillingService.pay`), 1 `when` guard |
+
+The teacher's conventions are not followed yet (see `COURSE_NOTES.md` §2): no `repository`
+package, test names are not in the `method_should..._when...` form, and there are no
+Arrange/Act/Assert sections.
+
+## 5. Features, module by module
+
+### M1 Users & authentication (`auth`: `User` record, `Role` enum, `UserService`)
+| Code | Feature | Status | Where | Notes |
+|---|---|---|---|---|
+| F1.1 | Create a driver account | PARTLY | `UserService.register` | email, password, name, plates. No phone. Not reachable from the menu |
+| F1.2 | Log in / log out | PARTLY | `UserService.login` | Returns `Optional<User>`. No logout, no "current user". Never called |
+| F1.3 | Manage profile and vehicles | MISSING | — | `User` is immutable and there is no update method |
+| F1.4 | Staff accounts and roles | PARTLY | `UserService.createStaff`, `Role` | Creates AGENT/ADMIN. No duplicate check (bug 6), no role change. `Role.includes` (admin has all agent rights) is never used |
+
+### M2 Parking infrastructure (`parking`: `ParkingLot`, `ParkingSpot`, `SpotType`, `SpotStatus`; `billing.Tariff`)
+| Code | Feature | Status | Where | Notes |
+|---|---|---|---|---|
+| F2.1 | Car parks, levels, zones | PARTLY | `ParkingLot`, `ParkingLot.demo()` | One hard-coded car park (2 levels × 2 zones × 5 spots). Level and zone are just fields of a spot. No create/edit |
+| F2.2 | Add / remove spots with a type | PARTLY | `ParkingLot.addSpot`, `removeSpot`, `SpotType` | 4 types OK. Not in the menu. Removing does not check that the spot is free |
+| F2.3 | Define tariffs | PARTLY | `Tariff` record, `Tariff.standard()` | Hourly rate, daily cap, peak multiplier, free minutes. No subscription. Fixed at startup |
+| F2.4 | Spot out of service | PARTLY | `ParkingLot.putOutOfService` | Putting a spot out of service works. Bringing it back is missing |
+
+### M3 Sensors & monitoring (`sensor`: sealed `SensorEvent` = `CarDetected` / `CarLeft` / `SensorFault`, `SensorService`)
+| Code | Feature | Status | Where | Notes |
+|---|---|---|---|---|
+| F3.1 | Receive a FREE / OCCUPIED event | DONE (bug 3) | `SensorService.handle` | Pattern `switch` with record patterns. Tested |
+| F3.2 | Live map of free spots | DONE | `App.printMap`, `ParkingLot.count` | All spots + count per state. Not grouped by level/zone |
+| F3.3 | Detect a faulty sensor, alert | PARTLY | `SensorEvent.SensorFault` | The fault is an explicit event, not detected from a missing signal. The alert is sent. Tested |
+| — | Sensor simulator (spec §1) | MISSING | — | Events are built by hand in `App.demo` |
+
+### M4 Reservation (`reservation`: `Reservation` record, `ReservationService`)
+| Code | Feature | Status | Where | Notes |
+|---|---|---|---|---|
+| F4.1 | Search free spots by date, time, type | PARTLY | `ParkingLot.freeSpots(type)` | By type only. Never called |
+| F4.2 | Reserve (held 15 min after start) | DONE | `ReservationService.reserve`, `Reservation.GRACE_PERIOD` | Tested. The spot is RESERVED from booking, whatever the start time |
+| F4.3 | Cancel or modify | PARTLY | `ReservationService.cancel` | Cancel is tested but never called by the app. Modify is missing. An unknown id is silently ignored |
+| F4.4 | Expire automatically | PARTLY | `ReservationService.expireOverdue` | Logic done and tested. Nothing calls it (no scheduler, not in the menu) |
+
+### M5 Access control (`access`: sealed `ParkingSession` = `Active` / `Closed`, `AccessService`)
+| Code | Feature | Status | Where | Notes |
+|---|---|---|---|---|
+| F5.1 | Read the plate at entry, open the barrier | DONE (bug 4, 5) | `AccessService.enter` | Known plate → session `S…`. Plate is a method argument. No test |
+| F5.2 | Visitor ticket | DONE | `AccessService.enter` | Unknown plate → ticket `T…`. No test |
+| F5.3 | Record the exit, close the session | DONE | `AccessService.exit` | Computes the fee. Does not wait for payment and does not know the spot. No test |
+| F5.4 | Manual barrier (agent) | MISSING | — | |
+
+### M6 Billing & payment (`billing`: `Tariff`, sealed `PaymentMethod` = `Card` / `Cash` / `Wallet`, `BillingService`)
+| Code | Feature | Status | Where | Notes |
+|---|---|---|---|---|
+| F6.1 | Fee from duration, tariff, peak hours | DONE (bug 2) | `BillingService.computeFee` | Per started hour, ×1.5 in peak hours, first 15 min free, daily cap. 4 tests |
+| F6.2 | Pay by card, cash or wallet | DONE | `BillingService.pay` | Record patterns + `when` guard. 2 tests. Card is always accepted (fake gateway) |
+| F6.3 | Invoice | PARTLY | return value of `pay` | One receipt line. No invoice object, nothing is "sent" |
+| F6.4 | Monthly pass | MISSING | — | |
+
+### M7 Analytics & prediction (`analytics`: `AnalyticsService`, `Snapshot` record)
+| Code | Feature | Status | Where | Notes |
+|---|---|---|---|---|
+| F7.1 | Occupancy per hour, day, zone | PARTLY | `AnalyticsService.occupancyRate` | Only the current overall rate (counts RESERVED as used) |
+| F7.2 | Revenue per period | PARTLY | `BillingService.totalRevenue` | Total since startup, no period |
+| F7.3 | Forecast (average of history) | DONE | `AnalyticsService.forecast` | Average of the snapshots taken at that hour. Snapshots are recorded only on sensor events. No test |
+| F7.4 | Dynamic pricing suggestion | PARTLY | `AnalyticsService.suggestedMultiplier` | Computed, never shown or used |
+
+### M8 Notifications (`notification`: `NotificationService`)
+| Code | Feature | Status | Where | Notes |
+|---|---|---|---|---|
+| F8.1 | Remind the driver before start and expiry | PARTLY | `ReservationService` → `notifyDriver` | Booking confirmation and expiry notice. No reminder before the start |
+| F8.2 | Alert agents: full, sensor down, barrier blocked | PARTLY | `SensorService` → `alertAgents` | Sensor fault and car park full (repeats, bug 8). Barrier blocked is missing |
+
+## 6. Workflows and the state machine
+
+| Spec | Status | Notes |
+|---|---|---|
+| 6.1 Parking session, entry to exit | PARTLY | Only in the scripted demo, not playable from the menu. Entry → session or ticket ✓, sensor → OCCUPIED ✓ (typed by hand), exit → fee ✓, payment ✓ but optional (exit does not wait for it), sensor → FREE ✓, invoice = one line |
+| 6.2 Reservation | PARTLY | Reserve ✓, entry uses the reservation ✓. No reminder before start. Expiry works in tests but never runs in the app. "Show free spots with forecast" and "suggest another slot" are missing |
+| 6.3 Spot states | PARTLY | The 4 states exist. FREE→RESERVED, FREE/RESERVED→OCCUPIED, OCCUPIED→FREE, RESERVED→FREE, any→OUT_OF_SERVICE work. **OUT_OF_SERVICE→FREE by an agent is missing**, and illegal moves are not refused (bug 3) |
+
+Actors: `Role` has DRIVER, AGENT and ADMIN, and the Visitor has no account, as in the spec.
+Nothing in the app checks roles.
+
+## 7. Worth keeping
+
+- The Java 21 parts: the 3 sealed interfaces with their records, the two pattern switches,
+  and the `when` guard on cash payment.
+- The fee algorithm and its 6 tests (only bug 2 needs fixing).
+- The reservation and expiry logic with its 4 tests.
+- Services take the time as a parameter (`LocalDateTime now`), which makes them easy to test.
+- `ParkingLot.demo()` sample data (20 spots on 2 levels and 2 zones).

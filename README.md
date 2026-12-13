@@ -19,27 +19,39 @@ Maven Wrapper (`mvnw` / `mvnw.cmd`) downloads Maven 3.9.9 on first run.
 
 On Windows (cmd / PowerShell) use `mvnw.cmd` instead of `./mvnw`.
 
-Storage: H2 embedded database (dependency in place; JDBC repositories come in Sprint 3).
+Storage: in memory (no database).
 
 Without Maven:
 
 ```bash
 javac -d out $(find src/main -name "*.java")
-java -cp out tn.epi.smartparking.App --demo
+java -cp out tn.epi.smartparking.SmartParkApplication --demo
 ```
+
+## Packages
+
+Layered, as in the course examples (work in progress, see `PLAN.md` and `STATUS.md`):
+
+| Package | Content |
+|---|---|
+| `model` | records, enums, sealed interfaces, `ParkingSpot`, `ParkingLot` |
+| `service` | one interface per module (`UserService`, …) |
+| `service.impl` | their implementations (`UserServiceImpl`, …) |
+| `controller` | `ConsoleController`: the console menu |
+| (root) | `SmartParkApplication`: `main`, creates the objects |
 
 ## Modules
 
-| # | Module | Package | Main classes |
-|---|--------|---------|--------------|
-| M1 | Users & authentication | `auth` | `User` (record), `Role`, `UserService` |
-| M2 | Parking infrastructure | `parking` | `ParkingLot`, `ParkingSpot`, `SpotType`, `SpotStatus` |
-| M3 | Sensors & monitoring | `sensor` | `SensorEvent` (sealed), `SensorService` |
-| M4 | Reservation | `reservation` | `Reservation` (record), `ReservationService` |
-| M5 | Access control | `access` | `ParkingSession` (sealed), `AccessService` |
-| M6 | Billing & payment | `billing` | `Tariff` (record), `PaymentMethod` (sealed), `BillingService` |
-| M7 | Analytics & prediction | `analytics` | `AnalyticsService` |
-| M8 | Notifications | `notification` | `NotificationService` |
+| # | Module | Main classes |
+|---|--------|--------------|
+| M1 | Users & authentication | `User` (record), `Role`, `UserService` |
+| M2 | Parking infrastructure | `ParkingLot`, `ParkingSpot`, `SpotType`, `SpotStatus` |
+| M3 | Sensors & monitoring | `SensorEvent` (sealed), `SensorService` |
+| M4 | Reservation | `Reservation` (record), `ReservationService` |
+| M5 | Access control | `ParkingSession` (sealed), `AccessService` |
+| M6 | Billing & payment | `Tariff` (record), `PaymentMethod` (sealed), `BillingService` |
+| M7 | Analytics & prediction | `Snapshot` (record), `AnalyticsService` |
+| M8 | Notifications | `NotificationService` |
 
 ## Actors
 
