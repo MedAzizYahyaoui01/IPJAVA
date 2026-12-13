@@ -9,8 +9,8 @@
 | 2. M2 Parking infrastructure | ✅ done 2026-12-13 | 38 / 38 pass | State rules of 6.3 in one place; agent and admin options checked with a scripted console session |
 | 3. M3 Sensors | ✅ done 2026-12-13 | 43 / 43 pass | Sensor simulator menu; checked with a scripted session that fills all 20 spots |
 | 4. M4 Reservation | ✅ done 2026-12-13 | 54 / 54 pass | Reserve, remind, use, cancel, expire; checked with a scripted session on the simulated clock |
-| 5. M5 Access control | next | | |
-| 6. M6 Billing & payment | | | |
+| 5. M5 Access control | ✅ done 2026-12-13 | 64 / 64 pass | Entry → spot → exit → payment → barrier; checked with a scripted session and the demo |
+| 6. M6 Billing & payment | next | | |
 | 7. M7 Analytics | | | |
 | 8. M8 Notifications | | | |
 | 9. README + teacher Q&A | | | |
@@ -19,20 +19,24 @@
 
 | Code | Status | Where |
 |---|---|---|
-| F1.1 Create a driver account | DONE | Main menu 2 → `UserService.saveUser` (checks in the `User` record) |
-| F1.2 Log in / log out | DONE | Main menu 3 → `UserService.login`; menu 0 = log out |
+| F1.1 Create a driver account | DONE | Main menu 4 → `UserService.saveUser` (checks in the `User` record) |
+| F1.2 Log in / log out | DONE | Main menu 5 → `UserService.login`; menu 0 = log out |
 | F1.3 Manage vehicles | DONE (simplified: add a plate) | Driver menu 2 → `UserService.addPlate`, `User.withPlate` |
 | F1.4 Staff accounts and roles | DONE (simplified: create + list, no role change) | Admin menu 11, 12 |
 | F2.1 Car parks, levels, zones | DONE (simplified: one car park, built at startup) | `SampleData.loadSpots` |
 | F2.2 Add / remove spots | DONE | Admin menu 13, 14 → `ParkingService.addSpot`, `removeSpot` (only a FREE or OUT_OF_SERVICE spot) |
 | F2.3 Define tariffs | DONE (simplified: hourly rate + daily cap) | Admin menu 15 → `BillingService.getTariff`, `updateTariff`, `Tariff.withPrices` |
 | F2.4 Spot out of service | DONE | Agent menu 2, 3 → `ParkingService.putOutOfService`, `putBackInService` |
-| F3.1 Real-time spot status | DONE | Main menu 4 (sensor simulator) → `SensorSimulator` → `SensorService.handle`: switch with `when` guards; ignored events are reported |
+| F3.1 Real-time spot status | DONE | Main menu 6 (sensor simulator) → `SensorSimulator` → `SensorService.handle`: switch with `when` guards; ignored events are reported |
 | F3.3 Sensor fault | DONE (simplified: the fault is sent from the simulator, no timeout detection) | Simulator option 3 → spot OUT_OF_SERVICE + agent alert |
 | F4.1 Search free spots | DONE (simplified: by type, now; forecast for the chosen hour) | Driver menu 1 → `ParkingService.findFreeSpots`, `AnalyticsService.forecast` |
 | F4.2 Reserve (held 15 min after start) | DONE (start today, within 24 h; one reservation per plate; no end time, as in the spec) | Driver menu 2 → `ReservationService.reserve` |
 | F4.3 Cancel or modify | DONE (simplified: cancel; modify = cancel + reserve again) | Driver menu 4 (own), agent menu 5 (any) → `ReservationService.cancel` |
-| F4.4 Expire automatically | DONE | Main menu 5 (advance time) → `SchedulerService` → `ReservationService.expireOverdue` every simulated minute |
+| F4.4 Expire automatically | DONE | Main menu 7 (advance time) → `SchedulerService` → `ReservationService.expireOverdue` every simulated minute |
+| F5.1 Plate at the entry, barrier opens | DONE | Main menu 2 → `AccessService.enter`: sends the car to its reserved spot (if it arrives within 15 min of the start) or to the first free standard spot; the simulator parks it |
+| F5.2 Visitor ticket | DONE | Same: unknown plate → ticket `T...` |
+| F5.3 Record the exit | DONE | Main menu 3 → `computeExitFee`, then `exit(plate, payment, now)`: payment first, then the session closes; the simulator frees the spot |
+| F5.4 Manual barrier | DONE (simplified: an alert to the agents, no real barrier) | Agent menu 6 → `AccessService.openBarrierManually` |
 | F8.1 Driver reminders | DONE (console) | `SchedulerService` → `ReservationService.sendReminders`, once per reservation, 15 min before the start |
 | F3.2 Live map | DONE | Menu option 1 everywhere → `ConsoleView.printLiveMap`: one line per level and zone, free count per zone |
 
@@ -45,12 +49,33 @@
 | 3 Sensor moves a spot that is OUT_OF_SERVICE | ✅ fixed: in step 2 `ParkingSpot.changeStatus` started refusing illegal moves; in step 3 `SensorServiceImpl.handle` ignores every car event on a closed spot (only the agent reopens it), and a "car left" on a RESERVED spot keeps the reservation |
 | 8 "Car park FULL" repeated after every event | ✅ fixed in step 3: the alert is sent only by the event that takes the last free spot |
 | 4 Reservation used up at the entry whatever its time, spot stuck RESERVED | ✅ fixed in step 4: the entry barrier no longer touches reservations. A reservation ends when its car is detected on its spot (`useReservationOn`, called by the sensor service), or by cancel, expiry or a sensor fault. So a spot is never stuck: no car on it 15 min after the start → FREE |
-| 2, 5, 7 | open, fixed in the steps listed in `PLAN.md` §5 |
+| 5 Same plate entering twice replaced its session | ✅ fixed in step 5: `enter` refuses a plate that has an active session ("already inside") |
+| 2, 7 | open, fixed in step 6 |
 
 ### Points noted for later steps
 - ~~Step 4: closing a reserved spot~~ ✅ solved in step 4: an agent must cancel the reservation first (the driver is told); a sensor fault on a reserved spot cancels it and tells the driver.
-- Step 5: the entry barrier should tell a driver with a reservation where their spot is, and the simulator should park that car on it.
+- ~~Step 5: tell a driver with a reservation where their spot is~~ ✅ done in step 5.
 - Step 6 (bug 7): prices print with a comma (`1,50`) because of the French locale; the menu already accepts `2.5` and `2,5` as input.
+
+### Step 5 changes (M5)
+- `ParkingSession` (sealed): `Active` and `Closed` now keep the `spotId` the car was sent to;
+  `Active.close(exit, fee, payment)` gives the `Closed` record. `Closed.payment` is the payment line.
+- New `SessionRepository` + `InMemorySessionRepository` (by ticket id; the Closed session replaces the
+  Active one). `findActiveByPlate` uses pattern matching for `instanceof`.
+- `AccessService`: `enter` refuses a plate already inside (bug 5) and refuses entry when no standard
+  spot is free ("Car park FULL"); `computeExitFee`; `exit(plate, payment, now)` takes the payment
+  first, so a refused payment keeps the session open and the barrier closed; `openBarrierManually`.
+- Spot choice at the entry: the reserved spot if the car arrives from 15 min before to 15 min after
+  the start (`Reservation.isInArrivalWindow`), otherwise the first free STANDARD spot. Disabled,
+  electric and motorbike spots are only given through a reservation.
+- `PaymentMethod.Card` checks its 4 digits, `Cash` a positive amount.
+- Main menu renumbered in the plan's order: 1 live map, 2 entry barrier, 3 exit barrier, 4 register,
+  5 log in, 6 sensor simulator, 7 advance time. Exit asks card (4 digits) or cash (wallet: step 6).
+  Agent menu 6: open the barrier manually.
+- `--demo`: Lina is sent to her reserved spot, the visitor to the first free standard spot, the same
+  plate is refused at the entry, 2 TND cash is refused at the exit, 10 TND is accepted.
+- Tests: `AccessServiceImplTest` (8, Mockito with 6 mocks and a `@Captor`),
+  `InMemorySessionRepositoryTest` (1), +1 in `ReservationServiceImplTest` (arrival window).
 
 ### Step 4 changes (M4)
 - One rule makes everything simple: **a reservation is active exactly while its spot is RESERVED.**

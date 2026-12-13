@@ -1,6 +1,8 @@
 package tn.epi.smartparking.service;
 
 import tn.epi.smartparking.model.ParkingSession;
+import tn.epi.smartparking.model.PaymentMethod;
+import tn.epi.smartparking.model.User;
 
 import java.time.LocalDateTime;
 
@@ -9,16 +11,35 @@ import java.time.LocalDateTime;
  */
 public interface AccessService {
 
-    /** The camera read a plate at the entry: opens a session, or a visitor ticket (F5.1, F5.2). */
+    /**
+     * The camera read a plate at the entry (F5.1, F5.2). A known plate opens a session "S...",
+     * an unknown one gets a visitor ticket "T...". The car is sent to its reserved spot if it arrives
+     * within 15 minutes of the start, otherwise to the first free standard spot.
+     *
+     * @throws IllegalStateException if this plate is already inside, or no standard spot is free.
+     */
     ParkingSession.Active enter(String plate, LocalDateTime now);
 
     /**
-     * The camera read a plate at the exit: computes the fee and closes the session (F5.3, F6.1).
+     * The fee for the car at the exit, shown before the payment (F6.1).
      *
-     * @throws IllegalStateException if this plate has no open session.
+     * @throws IllegalStateException if this plate is not inside.
      */
-    ParkingSession.Closed exit(String plate, LocalDateTime now);
+    double computeExitFee(String plate, LocalDateTime now);
 
-    /** Returns how many vehicles are inside. */
+    /**
+     * The camera read a plate at the exit (F5.3): the fee is paid first, then the session closes
+     * and the barrier opens.
+     *
+     * @param payment can be null when the fee is 0 (stay shorter than the free minutes).
+     * @throws IllegalStateException    if this plate is not inside.
+     * @throws IllegalArgumentException if the payment is refused: the session stays open.
+     */
+    ParkingSession.Closed exit(String plate, PaymentMethod payment, LocalDateTime now);
+
+    /** An agent opens a barrier by hand, e.g. the camera cannot read a plate (F5.4). The agents are told. */
+    void openBarrierManually(User agent, String reason);
+
+    /** How many vehicles are inside. */
     int vehiclesInside();
 }

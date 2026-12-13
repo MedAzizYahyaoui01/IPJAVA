@@ -5,6 +5,7 @@ import tn.epi.smartparking.model.User;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * M4 - Service for reservations (workflow 6.2).
@@ -34,6 +35,12 @@ public interface ReservationService {
 
     /** The active reservations of one driver. */
     List<Reservation> findReservationsOf(String driverEmail);
+
+    /**
+     * At the entry barrier: the reservation of this plate, if the car arrives from 15 minutes before
+     * to 15 minutes after its start (F5.1). A car that comes at another time gets a normal spot.
+     */
+    Optional<Reservation> findReservationForArrival(String plate, LocalDateTime now);
 
     /** A car parked on a RESERVED spot: its reservation is used, so it ends (called by the sensors). */
     void useReservationOn(String spotId);

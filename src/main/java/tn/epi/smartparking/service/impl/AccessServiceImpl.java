@@ -1,51 +1,120 @@
 package tn.epi.smartparking.service.impl;
 
 import tn.epi.smartparking.model.ParkingSession;
+import tn.epi.smartparking.model.ParkingSpot;
+import tn.epi.smartparking.model.PaymentMethod;
+import tn.epi.smartparking.model.Reservation;
+import tn.epi.smartparking.model.SpotType;
+import tn.epi.smartparking.model.User;
+import tn.epi.smartparking.repository.SessionRepository;
 import tn.epi.smartparking.service.AccessService;
 import tn.epi.smartparking.service.BillingService;
+import tn.epi.smartparking.service.NotificationService;
+import tn.epi.smartparking.service.ParkingService;
+import tn.epi.smartparking.service.ReservationService;
 import tn.epi.smartparking.service.UserService;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.List;
+import java.util.Optional;
 
 /**
- * Default implementation of {@link AccessService}. Open sessions are kept in memory for now.
+ * Default implementation of {@link AccessService}.
  */
 public class AccessServiceImpl implements AccessService {
 
+    private final SessionRepository sessionRepository;
     private final UserService userService;
+    private final ReservationService reservationService;
+    private final ParkingService parkingService;
     private final BillingService billingService;
-    private final Map<String, ParkingSession.Active> activeByPlate = new HashMap<>();
-    private final AtomicInteger tickets = new AtomicInteger();
+    private final NotificationService notificationService;
+    private int lastTicketNumber;
 
-    public AccessServiceImpl(UserService userService, BillingService billingService) {
+    public AccessServiceImpl(SessionRepository sessionRepository, UserService userService,
+                             ReservationService reservationService, ParkingService parkingService,
+                             BillingService billingService, NotificationService notificationService) {
+        this.sessionRepository = sessionRepository;
         this.userService = userService;
+        this.reservationService = reservationService;
+        this.parkingService = parkingService;
         this.billingService = billingService;
+        this.notificationService = notificationService;
     }
 
     @Override
     public ParkingSession.Active enter(String plate, LocalDateTime now) {
-        boolean known = userService.findUserByPlate(plate).isPresent();         // "Plate known?"
-        String ticket = (known ? "S" : "T") + tickets.incrementAndGet();        // T = visitor ticket (F5.2)
-        var session = new ParkingSession.Active(ticket, plate, now, !known);
-        activeByPlate.put(plate, session);
-        return session;                                                          // barrier opens
+        String normalized = User.normalizePlate(plate);
+        sessionRepository.findActiveByPlate(normalized).ifPresent(inside -> {
+            throw new IllegalStateException("Plate " + normalized + " is already inside (ticket "
+                    + inside.ticketId() + ")");
+        });
+
+        String spotId = chooseSpot(normalized, now);
+        boolean known = userService.findUserByPlate(normalized).isPresent();     // "Plate known?" in 6.1
+        lastTicketNumber++;
+        String ticketId = (known ? "S" : "T") + lastTicketNumber;                // T = visitor ticket (F5.2)
+
+        ParkingSession.Active session = new ParkingSession.Active(ticketId, normalized, spotId, now, !known);
+        sessionRepository.save(session);
+        return session;                                                          // the barrier opens
     }
 
     @Override
-    public ParkingSession.Closed exit(String plate, LocalDateTime now) {
-        ParkingSession.Active s = activeByPlate.remove(plate);
-        if (s == null) {
-            throw new IllegalStateException("No active session for plate " + plate);
+    public double computeExitFee(String plate, LocalDateTime now) {
+        return billingService.computeFee(findCarInside(plate).entry(), now);
+    }
+
+    @Override
+    public ParkingSession.Closed exit(String plate, PaymentMethod payment, LocalDateTime now) {
+        ParkingSession.Active session = findCarInside(plate);
+        double fee = billingService.computeFee(session.entry(), now);
+
+        // Payment first: if it is refused, pay(...) throws and the session stays open (barrier closed)
+        String paid = fee == 0 ? "Free: stay shorter than " + billingService.getTariff().freeMinutes() + " minutes"
+                : billingService.pay(fee, payment);
+
+        ParkingSession.Closed closed = session.close(now, fee, paid);
+        sessionRepository.save(closed);                                          // replaces the Active one
+        return closed;                                                           // the barrier opens
+    }
+
+    @Override
+    public void openBarrierManually(User agent, String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Please give a reason");
         }
-        double fee = billingService.computeFee(s.entry(), now);
-        return new ParkingSession.Closed(s.ticketId(), plate, s.entry(), now, fee);
+        notificationService.alertAgents("Barrier opened manually by " + agent.fullName() + ": " + reason);
     }
 
     @Override
     public int vehiclesInside() {
-        return activeByPlate.size();
+        int count = 0;
+        for (ParkingSession session : sessionRepository.findAll()) {
+            if (session instanceof ParkingSession.Active) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Its reserved spot if the car comes on time, otherwise the first free standard spot. */
+    private String chooseSpot(String plate, LocalDateTime now) {
+        Optional<Reservation> reservation = reservationService.findReservationForArrival(plate, now);
+        if (reservation.isPresent()) {
+            return reservation.get().spotId();
+        }
+        // Disabled, electric and motorbike spots are kept for the drivers who reserve them
+        List<ParkingSpot> free = parkingService.findFreeSpots(SpotType.STANDARD);
+        if (free.isEmpty()) {
+            throw new IllegalStateException("Car park FULL: no free standard spot. The barrier stays closed.");
+        }
+        return free.get(0).getId();
+    }
+
+    private ParkingSession.Active findCarInside(String plate) {
+        String normalized = User.normalizePlate(plate);
+        return sessionRepository.findActiveByPlate(normalized)
+                .orElseThrow(() -> new IllegalStateException("No car with plate " + normalized + " is inside"));
     }
 }

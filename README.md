@@ -35,8 +35,8 @@ Layered, as in the course examples (work in progress, see `PLAN.md` and `STATUS.
 | Package | Content |
 |---|---|
 | `model` | records, enums, sealed interfaces, `ParkingSpot` |
-| `repository` | storage interfaces (`UserRepository`, `SpotRepository`, `ReservationRepository`, …) |
-| `repository.impl` | in-memory versions (`InMemoryUserRepository`, …) |
+| `repository` | storage interfaces: `UserRepository`, `SpotRepository`, `ReservationRepository`, `SessionRepository` |
+| `repository.impl` | their in-memory versions (`InMemoryUserRepository`, …) |
 | `service` | one interface per module (`UserService`, …) + `SchedulerService` (the timed jobs) |
 | `service.impl` | their implementations (`UserServiceImpl`, …) |
 | `controller` | console menus: `MainController`, `DriverController`, `AgentController`, `AdminController`; `ConsoleView` prints; `DemoScenario` = `--demo` |

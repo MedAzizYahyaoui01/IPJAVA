@@ -110,6 +110,18 @@ class ReservationServiceImplTest {
     }
 
     @Test
+    void findReservationForArrival_shouldOnlyFindIt_from15MinutesBeforeTo15MinutesAfterTheStart() {
+        // Arrange
+        reservationService.reserve(lina, "456 TU 7890", "L1-A-03", nine, eight);
+
+        // Act + Assert: a car that comes much earlier gets a normal spot (bug 4)
+        assertThat(reservationService.findReservationForArrival("456 TU 7890", nine.minusMinutes(30))).isEmpty();
+        assertThat(reservationService.findReservationForArrival("456 tu 7890", nine.minusMinutes(15))).isPresent();
+        assertThat(reservationService.findReservationForArrival("456 TU 7890", nine.plusMinutes(15))).isPresent();
+        assertThat(reservationService.findReservationForArrival("456 TU 7890", nine.plusMinutes(16))).isEmpty();
+    }
+
+    @Test
     void sendReminders_shouldRemindOnlyOnce_whenCalledEveryMinute() {
         // Arrange
         reservationService.reserve(lina, "456 TU 7890", "L1-A-03", nine, eight);

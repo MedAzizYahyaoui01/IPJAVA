@@ -59,16 +59,22 @@ public class DemoScenario {
         System.out.println("\n[Scheduler] 08:45 reminders");
         reservationService.sendReminders(t.withHour(8).withMinute(45));
 
-        System.out.println("\n[M5] 08:55 known plate at entry -> barrier opens");
+        System.out.println("\n[M5] 08:55 her plate is read at the entry -> barrier opens");
         var s1 = accessService.enter("456 TU 7890", t.withHour(8).withMinute(55));
-        System.out.println("  Session " + s1.ticketId() + " (visitor=" + s1.visitor() + ")");
-        System.out.println("[M3] 09:00 her car is detected on L1-A-03 -> her reservation is used");
-        sensorService.handle(new SensorEvent.CarDetected("L1-A-03", t.withHour(9)));
+        System.out.println("  Session " + s1.ticketId() + ", sent to her reserved spot " + s1.spotId());
+        System.out.println("[M3] 09:00 her car is detected on " + s1.spotId() + " -> her reservation is used");
+        sensorService.handle(new SensorEvent.CarDetected(s1.spotId(), t.withHour(9)));
 
         System.out.println("\n[M5] 09:10 unknown plate -> visitor ticket");
         var s2 = accessService.enter("999 TU 1111", t.withHour(9).withMinute(10));
-        System.out.println("  Ticket " + s2.ticketId() + " (visitor=" + s2.visitor() + ")");
-        sensorService.handle(new SensorEvent.CarDetected("L1-B-04", t.withHour(9).withMinute(12)));
+        System.out.println("  Ticket " + s2.ticketId() + ", sent to the first free standard spot " + s2.spotId());
+        sensorService.handle(new SensorEvent.CarDetected(s2.spotId(), t.withHour(9).withMinute(12)));
+        System.out.println("[M5] 09:20 the camera reads the same plate at the entry again");
+        try {
+            accessService.enter("999 TU 1111", t.withHour(9).withMinute(20));
+        } catch (IllegalStateException e) {
+            System.out.println("  Refused: " + e.getMessage());
+        }
 
         System.out.println("\n[M3] Sensor fault on L2-A-05");
         sensorService.handle(new SensorEvent.SensorFault("L2-A-05", t.withHour(9).withMinute(30), "no signal"));
@@ -83,11 +89,17 @@ public class DemoScenario {
         int expired = reservationService.expireOverdue(t.withHour(10).withMinute(16));
         System.out.println("  " + expired + " reservation expired, active now: " + reservationService.findAllReservations().size());
 
-        System.out.println("\n[M5+M6] 11:40 visitor leaves -> fee, payment");
-        var closed = accessService.exit("999 TU 1111", t.withHour(11).withMinute(40));
-        sensorService.handle(new SensorEvent.CarLeft("L1-B-04", closed.exit()));
-        System.out.println("  Stay 09:10-11:40, fee = " + closed.fee() + " TND");
-        System.out.println("  " + billingService.pay(closed.fee(), new PaymentMethod.Cash(10)));
+        System.out.println("\n[M5+M6] 11:40 the visitor leaves: fee, payment, then the barrier opens");
+        LocalDateTime exitTime = t.withHour(11).withMinute(40);
+        System.out.println("  Stay 09:10-11:40, fee = " + accessService.computeExitFee("999 TU 1111", exitTime) + " TND");
+        try {
+            accessService.exit("999 TU 1111", new PaymentMethod.Cash(2), exitTime);
+        } catch (IllegalArgumentException e) {
+            System.out.println("  Refused: " + e.getMessage() + " -> the barrier stays closed");
+        }
+        var closed = accessService.exit("999 TU 1111", new PaymentMethod.Cash(10), exitTime);
+        System.out.println("  " + closed.payment() + " -> the barrier opens");
+        sensorService.handle(new SensorEvent.CarLeft(closed.spotId(), exitTime));
 
         ConsoleView.printLiveMap(parkingService.findAllSpots());
         System.out.printf("%n[M7] Occupancy now: %.0f %%, forecast at 9h: %.0f %%, revenue: %.2f TND%n",

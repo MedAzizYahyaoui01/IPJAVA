@@ -2,6 +2,7 @@ package tn.epi.smartparking.controller;
 
 import tn.epi.smartparking.model.ParkingSpot;
 import tn.epi.smartparking.model.User;
+import tn.epi.smartparking.service.AccessService;
 import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.ReservationService;
 
@@ -15,12 +16,15 @@ public class AgentController extends MenuController {
 
     protected final ParkingService parkingService;
     protected final ReservationService reservationService;
+    protected final AccessService accessService;
     protected User staff;     // the logged-in agent or admin
 
-    public AgentController(Scanner scanner, ParkingService parkingService, ReservationService reservationService) {
+    public AgentController(Scanner scanner, ParkingService parkingService, ReservationService reservationService,
+                           AccessService accessService) {
         super(scanner);
         this.parkingService = parkingService;
         this.reservationService = reservationService;
+        this.accessService = accessService;
     }
 
     /** Shows the menu until the agent logs out. */
@@ -43,7 +47,8 @@ public class AgentController extends MenuController {
                 2. Put a spot out of service
                 3. Put a spot back in service
                 4. Reservations
-                5. Cancel a reservation""");
+                5. Cancel a reservation
+                6. Open the barrier manually""");
     }
 
     @Override
@@ -54,6 +59,7 @@ public class AgentController extends MenuController {
             case "3" -> putBackInService();
             case "4" -> ConsoleView.printReservations(reservationService.findAllReservations());
             case "5" -> cancelReservation();
+            case "6" -> openBarrierManually();
             default -> {
                 return false;
             }
@@ -72,6 +78,12 @@ public class AgentController extends MenuController {
         ConsoleView.printReservations(reservationService.findAllReservations());
         reservationService.cancel((long) readInt("Reservation number: "), staff);
         System.out.println("Reservation cancelled.");
+    }
+
+    // F5.4 Agent override, e.g. the camera cannot read a dirty plate
+    private void openBarrierManually() {
+        accessService.openBarrierManually(staff, readLine("Reason: "));
+        System.out.println("Barrier opened.");
     }
 
     // F2.4 The spot is repaired

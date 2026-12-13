@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -83,6 +84,12 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public List<Reservation> findReservationsOf(String driverEmail) {
         return reservationRepository.findByDriverEmail(driverEmail);
+    }
+
+    @Override
+    public Optional<Reservation> findReservationForArrival(String plate, LocalDateTime now) {
+        return reservationRepository.findByPlate(User.normalizePlate(plate))
+                .filter(reservation -> reservation.isInArrivalWindow(now));
     }
 
     @Override

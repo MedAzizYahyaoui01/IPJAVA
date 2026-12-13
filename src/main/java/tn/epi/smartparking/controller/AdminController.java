@@ -5,6 +5,7 @@ import tn.epi.smartparking.model.Role;
 import tn.epi.smartparking.model.SpotType;
 import tn.epi.smartparking.model.Tariff;
 import tn.epi.smartparking.model.User;
+import tn.epi.smartparking.service.AccessService;
 import tn.epi.smartparking.service.BillingService;
 import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.ReservationService;
@@ -22,8 +23,8 @@ public class AdminController extends AgentController {
     private final BillingService billingService;
 
     public AdminController(Scanner scanner, ParkingService parkingService, ReservationService reservationService,
-                           UserService userService, BillingService billingService) {
-        super(scanner, parkingService, reservationService);
+                           AccessService accessService, UserService userService, BillingService billingService) {
+        super(scanner, parkingService, reservationService, accessService);
         this.userService = userService;
         this.billingService = billingService;
     }

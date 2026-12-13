@@ -33,6 +33,11 @@ public record Reservation(Long id, String driverEmail, String plate, String spot
         return now.isAfter(heldUntil());
     }
 
+    /** True from 15 minutes before to 15 minutes after the start: the car is sent to its reserved spot (F5.1). */
+    public boolean isInArrivalWindow(LocalDateTime now) {
+        return !now.isBefore(start.minus(GRACE_PERIOD)) && !isExpired(now);
+    }
+
     /** True in the 15 minutes before the start: the time to send the reminder (F8.1). */
     public boolean isStartingSoon(LocalDateTime now) {
         return !now.isBefore(start.minus(GRACE_PERIOD)) && now.isBefore(start);
