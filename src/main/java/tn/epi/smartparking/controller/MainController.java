@@ -18,16 +18,18 @@ public class MainController extends MenuController {
     private final DriverController driverController;
     private final AgentController agentController;
     private final AdminController adminController;
+    private final SimulatorController simulatorController;
 
     public MainController(Scanner scanner, ParkingService parkingService, UserService userService,
                           DriverController driverController, AgentController agentController,
-                          AdminController adminController) {
+                          AdminController adminController, SimulatorController simulatorController) {
         super(scanner);
         this.parkingService = parkingService;
         this.userService = userService;
         this.driverController = driverController;
         this.agentController = agentController;
         this.adminController = adminController;
+        this.simulatorController = simulatorController;
     }
 
     /** Runs the application until the user quits. */
@@ -44,6 +46,7 @@ public class MainController extends MenuController {
                 1. Live map
                 2. Register as a driver
                 3. Log in
+                4. Sensor simulator
                 0. Quit""");
     }
 
@@ -53,6 +56,7 @@ public class MainController extends MenuController {
             case "1" -> ConsoleView.printLiveMap(parkingService.findAllSpots());
             case "2" -> register();
             case "3" -> logIn();
+            case "4" -> simulatorController.run();
             default -> {
                 return false;
             }

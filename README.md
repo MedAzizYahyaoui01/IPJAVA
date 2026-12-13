@@ -40,6 +40,7 @@ Layered, as in the course examples (work in progress, see `PLAN.md` and `STATUS.
 | `service` | one interface per module (`UserService`, …) |
 | `service.impl` | their implementations (`UserServiceImpl`, …) |
 | `controller` | console menus: `MainController`, `DriverController`, `AgentController`, `AdminController`; `ConsoleView` prints; `DemoScenario` = `--demo` |
+| `simulation` | `SimulatedClock`, `SensorSimulator`: stand-ins for real time and real sensors |
 | `config` | `SampleData`: the car park (20 spots) and the accounts loaded at startup |
 | (root) | `SmartParkApplication`: `main`, creates the objects |
 
@@ -52,7 +53,7 @@ Sample accounts: `admin@smartpark.tn / admin123`, `agent@smartpark.tn / agent123
 |---|--------|--------------|
 | M1 | Users & authentication | `User` (record), `Role`, `UserService` |
 | M2 | Parking infrastructure | `ParkingSpot`, `SpotType`, `SpotStatus`, `ParkingService` |
-| M3 | Sensors & monitoring | `SensorEvent` (sealed), `SensorService` |
+| M3 | Sensors & monitoring | `SensorEvent` (sealed), `SensorService`, `SensorSimulator` |
 | M4 | Reservation | `Reservation` (record), `ReservationService` |
 | M5 | Access control | `ParkingSession` (sealed), `AccessService` |
 | M6 | Billing & payment | `Tariff` (record), `PaymentMethod` (sealed), `BillingService` |
@@ -89,7 +90,7 @@ System: **Spot sensor**, **Plate camera (ANPR)**, **Payment gateway**, **Schedul
 ## Roadmap
 
 - [ ] Replace in-memory storage with JDBC (H2 embedded)
-- [ ] Sensor simulator thread (or real ESP32 sensors over MQTT)
+- [ ] Sensor simulator as a background thread (today: a console menu), or real ESP32 sensors over MQTT
 - [ ] JavaFX dashboard or REST API (Spring Boot)
 - [ ] Monthly subscriptions (F6.4) and revenue report per period (F7.2)
 

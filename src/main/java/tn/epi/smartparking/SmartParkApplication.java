@@ -6,6 +6,7 @@ import tn.epi.smartparking.controller.AgentController;
 import tn.epi.smartparking.controller.DemoScenario;
 import tn.epi.smartparking.controller.DriverController;
 import tn.epi.smartparking.controller.MainController;
+import tn.epi.smartparking.controller.SimulatorController;
 import tn.epi.smartparking.model.Tariff;
 import tn.epi.smartparking.repository.SpotRepository;
 import tn.epi.smartparking.repository.UserRepository;
@@ -27,7 +28,10 @@ import tn.epi.smartparking.service.impl.ParkingServiceImpl;
 import tn.epi.smartparking.service.impl.ReservationServiceImpl;
 import tn.epi.smartparking.service.impl.SensorServiceImpl;
 import tn.epi.smartparking.service.impl.UserServiceImpl;
+import tn.epi.smartparking.simulation.SensorSimulator;
+import tn.epi.smartparking.simulation.SimulatedClock;
 
+import java.time.LocalDateTime;
 import java.util.Scanner;
 
 /**
@@ -57,6 +61,10 @@ public class SmartParkApplication {
 
         SampleData.load(userService, parkingService);
 
+        // Simulation: the clock and the sensors
+        SimulatedClock clock = new SimulatedClock(LocalDateTime.now());
+        SensorSimulator sensorSimulator = new SensorSimulator(sensorService, clock);
+
         if (args.length > 0 && args[0].equals("--demo")) {
             new DemoScenario(parkingService, userService, reservationService, accessService,
                     sensorService, billingService, analyticsService).run();
@@ -68,8 +76,10 @@ public class SmartParkApplication {
         DriverController driverController = new DriverController(scanner, userService);
         AgentController agentController = new AgentController(scanner, parkingService);
         AdminController adminController = new AdminController(scanner, parkingService, userService, billingService);
+        SimulatorController simulatorController = new SimulatorController(scanner, sensorSimulator,
+                parkingService, clock);
         MainController mainController = new MainController(scanner, parkingService, userService,
-                driverController, agentController, adminController);
+                driverController, agentController, adminController, simulatorController);
 
         System.out.println("Sample accounts: " + SampleData.ACCOUNTS);
         mainController.run();

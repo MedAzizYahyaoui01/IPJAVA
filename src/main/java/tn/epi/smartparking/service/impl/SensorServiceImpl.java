@@ -1,5 +1,6 @@
 package tn.epi.smartparking.service.impl;
 
+import tn.epi.smartparking.model.ParkingSpot;
 import tn.epi.smartparking.model.SensorEvent;
 import tn.epi.smartparking.model.SensorEvent.CarDetected;
 import tn.epi.smartparking.model.SensorEvent.CarLeft;
@@ -27,20 +28,40 @@ public class SensorServiceImpl implements SensorService {
     }
 
     @Override
-    public void handle(SensorEvent event) {
-        // Java 21: pattern matching for switch + record patterns
-        switch (event) {
-            case CarDetected(String spotId, var at) -> parkingService.changeStatus(spotId, SpotStatus.OCCUPIED);
-            case CarLeft(String spotId, var at) -> parkingService.changeStatus(spotId, SpotStatus.FREE);
-            case SensorFault(String spotId, var at, String reason) -> {
-                parkingService.putOutOfService(spotId);
-                notificationService.alertAgents("Sensor fault on " + spotId + ": " + reason);
+    public boolean handle(SensorEvent event) {
+        ParkingSpot spot = parkingService.findSpot(event.spotId());
+        SpotStatus status = spot.getStatus();
+        boolean wasFull = parkingService.countSpots(SpotStatus.FREE) == 0;
+
+        // Java 21: pattern matching for switch, with "when" guards = the sensor rules of section 6.3
+        boolean applied = switch (event) {
+            case CarDetected c when status == SpotStatus.FREE || status == SpotStatus.RESERVED -> {
+                parkingService.changeStatus(spot.getId(), SpotStatus.OCCUPIED);
+                yield true;
             }
+            case CarLeft c when status == SpotStatus.OCCUPIED -> {
+                parkingService.changeStatus(spot.getId(), SpotStatus.FREE);
+                yield true;
+            }
+            case SensorFault(String spotId, var at, String reason) when status != SpotStatus.OUT_OF_SERVICE -> {
+                parkingService.putOutOfService(spot.getId());
+                notificationService.alertAgents("Sensor fault on " + spot.getId() + ": " + reason);
+                yield true;
+            }
+            // Everything else is ignored: a closed spot, a "car left" on a reserved spot,
+            // or a sensor that sends the same thing twice
+            default -> false;
+        };
+        if (!applied) {
+            return false;
         }
+
         analyticsService.recordSnapshot(event.at());
 
-        if (parkingService.countSpots(SpotStatus.FREE) == 0) {
+        // F8.2: alert when this event took the last free spot, not after every event while full
+        if (!wasFull && parkingService.countSpots(SpotStatus.FREE) == 0) {
             notificationService.alertAgents("Car park FULL");
         }
+        return true;
     }
 }

@@ -7,8 +7,8 @@
 | 0. Restructure in the teacher's style | ✅ done 2026-12-13 | 12 / 12 pass | No logic change: the `--demo` output is identical, line for line, to before |
 | 1. M1 Users & authentication | ✅ done 2026-12-13 | 25 / 25 pass | Login + one menu per role; checked with a scripted console session |
 | 2. M2 Parking infrastructure | ✅ done 2026-12-13 | 38 / 38 pass | State rules of 6.3 in one place; agent and admin options checked with a scripted console session |
-| 3. M3 Sensors | next | | |
-| 4. M4 Reservation | | | |
+| 3. M3 Sensors | ✅ done 2026-12-13 | 43 / 43 pass | Sensor simulator menu; checked with a scripted session that fills all 20 spots |
+| 4. M4 Reservation | next | | |
 | 5. M5 Access control | | | |
 | 6. M6 Billing & payment | | | |
 | 7. M7 Analytics | | | |
@@ -27,6 +27,8 @@
 | F2.2 Add / remove spots | DONE | Admin menu 13, 14 → `ParkingService.addSpot`, `removeSpot` (only a FREE or OUT_OF_SERVICE spot) |
 | F2.3 Define tariffs | DONE (simplified: hourly rate + daily cap) | Admin menu 15 → `BillingService.getTariff`, `updateTariff`, `Tariff.withPrices` |
 | F2.4 Spot out of service | DONE | Agent menu 2, 3 → `ParkingService.putOutOfService`, `putBackInService` |
+| F3.1 Real-time spot status | DONE | Main menu 4 (sensor simulator) → `SensorSimulator` → `SensorService.handle`: switch with `when` guards; ignored events are reported |
+| F3.3 Sensor fault | DONE (simplified: the fault is sent from the simulator, no timeout detection) | Simulator option 3 → spot OUT_OF_SERVICE + agent alert |
 | F3.2 Live map | DONE | Menu option 1 everywhere → `ConsoleView.printLiveMap`: one line per level and zone, free count per zone |
 
 ### Bugs from the audit (§3)
@@ -35,12 +37,26 @@
 |---|---|
 | 1 Menu crash | ✅ fixed in step 1: `MenuController.loop` catches the error and prints its message. The demo runs only with `--demo`, always on fresh data |
 | 6 `createStaff` overwrote an account | ✅ fixed in step 1: every account goes through `saveUser`, which refuses a used email or plate |
-| 3 Sensor moves a spot that is OUT_OF_SERVICE | ◐ half fixed in step 2: `ParkingSpot.changeStatus` refuses OUT_OF_SERVICE → OCCUPIED (no `setStatus` any more). Left for step 3: a "car left" event must not reopen a closed spot (OUT_OF_SERVICE → FREE is allowed, but only for the agent) |
-| 2, 4, 5, 7, 8 | open, fixed in the steps listed in `PLAN.md` §5 |
+| 3 Sensor moves a spot that is OUT_OF_SERVICE | ✅ fixed: in step 2 `ParkingSpot.changeStatus` started refusing illegal moves; in step 3 `SensorServiceImpl.handle` ignores every car event on a closed spot (only the agent reopens it), and a "car left" on a RESERVED spot keeps the reservation |
+| 8 "Car park FULL" repeated after every event | ✅ fixed in step 3: the alert is sent only by the event that takes the last free spot |
+| 2, 4, 5, 7 | open, fixed in the steps listed in `PLAN.md` §5 |
 
 ### Points noted for later steps
 - Step 4: if a RESERVED spot is closed and then removed, its reservation still points to it; when it expires, `release` gets "Spot not found". The reservation should be cancelled when its spot is closed.
 - Step 6 (bug 7): prices print with a comma (`1,50`) because of the French locale; the menu already accepts `2.5` and `2,5` as input.
+
+### Step 3 changes (M3)
+- `SensorService.handle` returns `boolean`: `false` when the event is ignored. The rules are the
+  `when` guards of the switch on the sealed `SensorEvent`: a car arrives on a FREE or RESERVED
+  spot, a car leaves an OCCUPIED spot, a fault closes any spot that is not already closed.
+  Everything else (closed spot, "car left" on a reserved spot, a repeated event) is ignored.
+- "Car park FULL": sent when the event took the last free spot (count before and after), so it is
+  sent once, and again if the car park fills up again later. No flag to keep in sync.
+- New package `simulation`: `SimulatedClock` (starts at the real time; step 4 adds "advance time")
+  and `SensorSimulator` (creates the events a real sensor would send).
+- `SimulatorController`: main menu 4. 1 car arrives, 2 car leaves, 3 sensor stops working, 4 live map.
+- Tests: +4 in `SensorServiceImplTest` (closed spot ignores cars, reserved spot kept, full alert
+  once, full alert again after an agent reopened a spot), `SensorSimulatorTest` (1, Mockito).
 
 ### Step 2 changes (M2)
 - `SpotStatus.canMoveTo(next)`: the table of section 6.3, as an arrow `switch` on the enum with no
