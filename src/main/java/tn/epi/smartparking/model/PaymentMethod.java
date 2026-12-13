@@ -19,5 +19,12 @@ public sealed interface PaymentMethod {
         }
     }
 
-    record Wallet(String driverEmail) implements PaymentMethod {}
+    /** The SmartPark account of a registered driver ("pays online" in the spec). */
+    record Wallet(String driverEmail) implements PaymentMethod {
+        public Wallet {
+            if (driverEmail == null || driverEmail.isBlank()) {
+                throw new IllegalArgumentException("The wallet needs a SmartPark account");
+            }
+        }
+    }
 }

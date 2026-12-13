@@ -28,12 +28,13 @@ public interface AccessService {
     double computeExitFee(String plate, LocalDateTime now);
 
     /**
-     * The camera read a plate at the exit (F5.3): the fee is paid first, then the session closes
-     * and the barrier opens.
+     * The camera read a plate at the exit (F5.3): the fee is paid first, then the session closes,
+     * the barrier opens and a registered driver gets the invoice (F6.3).
      *
      * @param payment can be null when the fee is 0 (stay shorter than the free minutes).
      * @throws IllegalStateException    if this plate is not inside.
-     * @throws IllegalArgumentException if the payment is refused: the session stays open.
+     * @throws IllegalArgumentException if the payment is refused (not enough cash, a wallet that is not
+     *                                  the plate owner's): the session stays open.
      */
     ParkingSession.Closed exit(String plate, PaymentMethod payment, LocalDateTime now);
 

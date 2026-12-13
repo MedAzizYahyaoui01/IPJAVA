@@ -19,7 +19,7 @@ class InMemorySessionRepositoryTest {
         sessionRepository.save(active);
 
         // Act: same ticket id, so the Closed session replaces the Active one
-        sessionRepository.save(active.close(nine.plusHours(2), 4.5, "Paid 4.50 TND by card ****1234"));
+        sessionRepository.save(active.close(nine.plusHours(2), 4.5, "card ****1234"));
 
         // Assert
         assertThat(sessionRepository.findActiveByPlate("999 TU 1111")).isEmpty();

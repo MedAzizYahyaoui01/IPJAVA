@@ -75,12 +75,38 @@ class BillingServiceImplTest {
     }
 
     @Test
-    void pay_shouldGiveChange_whenCashIsMoreThanAmount() {
+    void computeFee_shouldCostOneDailyCap_whenStayIsExactly24Hours() {
+        // Arrange (bug 2: this used to cost 30.00, two daily caps)
+        LocalDateTime entry = day;
+        LocalDateTime exit = day.plusHours(24);
+
         // Act
-        String receipt = billingService.pay(4.5, new PaymentMethod.Cash(10));
+        double fee = billingService.computeFee(entry, exit);
 
         // Assert
-        assertThat(receipt).contains("change 5.5");
+        assertThat(fee).isEqualTo(15.0);
+    }
+
+    @Test
+    void computeFee_shouldCapEachBlockOf24Hours_whenStayIsLongerThanADay() {
+        // Arrange: 25 h from midnight = one full day (capped at 15.00) + 1 off-peak hour (1.50)
+        LocalDateTime entry = day;
+        LocalDateTime exit = day.plusHours(25);
+
+        // Act
+        double fee = billingService.computeFee(entry, exit);
+
+        // Assert
+        assertThat(fee).isEqualTo(16.5);
+    }
+
+    @Test
+    void pay_shouldGiveChange_whenCashIsMoreThanAmount() {
+        // Act
+        String paidBy = billingService.pay(4.5, new PaymentMethod.Cash(10));
+
+        // Assert
+        assertThat(paidBy).isEqualTo("cash, change 5.50 TND");
     }
 
     @Test

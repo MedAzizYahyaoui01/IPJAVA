@@ -10,8 +10,8 @@
 | 3. M3 Sensors | ✅ done 2026-12-13 | 43 / 43 pass | Sensor simulator menu; checked with a scripted session that fills all 20 spots |
 | 4. M4 Reservation | ✅ done 2026-12-13 | 54 / 54 pass | Reserve, remind, use, cancel, expire; checked with a scripted session on the simulated clock |
 | 5. M5 Access control | ✅ done 2026-12-13 | 64 / 64 pass | Entry → spot → exit → payment → barrier; checked with a scripted session and the demo |
-| 6. M6 Billing & payment | next | | |
-| 7. M7 Analytics | | | |
+| 6. M6 Billing & payment | ✅ done 2026-12-13 | 70 / 70 pass | Card, cash, wallet; invoice; bugs 2 and 7 fixed; checked with the demo and a scripted session |
+| 7. M7 Analytics | next | | |
 | 8. M8 Notifications | | | |
 | 9. README + teacher Q&A | | | |
 
@@ -37,6 +37,10 @@
 | F5.2 Visitor ticket | DONE | Same: unknown plate → ticket `T...` |
 | F5.3 Record the exit | DONE | Main menu 3 → `computeExitFee`, then `exit(plate, payment, now)`: payment first, then the session closes; the simulator frees the spot |
 | F5.4 Manual barrier | DONE (simplified: an alert to the agents, no real barrier) | Agent menu 6 → `AccessService.openBarrierManually` |
+| F6.1 Compute the fee | DONE | `BillingService.computeFee`: started hours, peak x1.5, each block of 24 h capped at the daily cap |
+| F6.2 Pay (card, cash, wallet) | DONE (simulated gateway: a card is always accepted) | Exit (main menu 3) → `BillingService.pay`: sealed switch with a `when` guard for cash; the wallet only for the plate owner (`AccessServiceImpl.exit`, record pattern in `instanceof`) |
+| F6.3 Invoice | DONE (console) | `ParkingSession.Closed.invoice()`, printed at the pay station; a registered driver also gets it as a notification |
+| F6.4 Monthly pass | DROPPED (see `PLAN.md` §2) | — |
 | F8.1 Driver reminders | DONE (console) | `SchedulerService` → `ReservationService.sendReminders`, once per reservation, 15 min before the start |
 | F3.2 Live map | DONE | Menu option 1 everywhere → `ConsoleView.printLiveMap`: one line per level and zone, free count per zone |
 
@@ -50,12 +54,32 @@
 | 8 "Car park FULL" repeated after every event | ✅ fixed in step 3: the alert is sent only by the event that takes the last free spot |
 | 4 Reservation used up at the entry whatever its time, spot stuck RESERVED | ✅ fixed in step 4: the entry barrier no longer touches reservations. A reservation ends when its car is detected on its spot (`useReservationOn`, called by the sensor service), or by cancel, expiry or a sensor fault. So a spot is never stuck: no car on it 15 min after the start → FREE |
 | 5 Same plate entering twice replaced its session | ✅ fixed in step 5: `enter` refuses a plate that has an active session ("already inside") |
-| 2, 7 | open, fixed in step 6 |
+| 2 Daily cap off by one (24 h → 30.00) | ✅ fixed in step 6: the cap applies to each block of 24 hours, so 24 h → 15.00 and 25 h → 15.00 + the 25th hour |
+| 7 Mixed decimal separators (`5,25` and `4.75`) | ✅ fixed in step 6: every amount goes through `Money.format` (`Locale.ROOT`), on every computer `5.25 TND` |
 
 ### Points noted for later steps
 - ~~Step 4: closing a reserved spot~~ ✅ solved in step 4: an agent must cancel the reservation first (the driver is told); a sensor fault on a reserved spot cancels it and tells the driver.
 - ~~Step 5: tell a driver with a reservation where their spot is~~ ✅ done in step 5.
-- Step 6 (bug 7): prices print with a comma (`1,50`) because of the French locale; the menu already accepts `2.5` and `2,5` as input.
+- ~~Step 6 (bug 7): prices print with a comma~~ ✅ fixed in step 6.
+
+### Step 6 changes (M6)
+- `computeFee` (bug 2): the hours are added up day by day, and each block of 24 hours is capped at
+  the daily cap. Before, `hours / 24` counted a second day for a stay of exactly 24 h.
+- New `model/Money`: `format` (always `5.25 TND`, `Locale.ROOT`) and `round`. Used for every amount:
+  payments, errors, invoice, tariff, demo (bug 7). A test sets a French locale to prove it.
+- `BillingService.pay` returns how it was paid (`card ****1234`, `cash, change 4.75 TND`,
+  `SmartPark wallet of ...`); the error for too little cash shows both amounts.
+- Wallet rule (F6.2) in `AccessServiceImpl.exit`: only the owner of the plate can pay with their
+  wallet, checked with a record pattern in `instanceof`. `Wallet` needs an email.
+- Invoice (F6.3): `ParkingSession.Closed.invoice()` (number = ticket id, plate, spot, entry, exit,
+  duration, amount, payment). Printed at the exit; a registered driver also gets a notification.
+  `Closed.payment` is renamed `paidBy`.
+- The closed sessions are the revenue records: each one has its exit time and fee (used in step 7).
+- Exit menu: 1 card, 2 cash, 3 SmartPark wallet. The tariff view prints the peak windows.
+- `--demo`: the visitor's wallet and 2 TND cash are refused, 10 TND gives an invoice; Lina pays
+  with her wallet; the 24 h and 25 h fees are shown.
+- Tests: +2 in `BillingServiceImplTest` (24 h, 25 h), +2 in `AccessServiceImplTest` (wallet refused
+  for a visitor, owner's wallet + invoice sent), `MoneyTest` (1), `ParkingSessionTest` (1).
 
 ### Step 5 changes (M5)
 - `ParkingSession` (sealed): `Active` and `Closed` now keep the `spotId` the car was sent to;

@@ -1,5 +1,6 @@
 package tn.epi.smartparking.service.impl;
 
+import tn.epi.smartparking.model.Money;
 import tn.epi.smartparking.model.PaymentMethod;
 import tn.epi.smartparking.model.PaymentMethod.Card;
 import tn.epi.smartparking.model.PaymentMethod.Cash;
@@ -36,33 +37,37 @@ public class BillingServiceImpl implements BillingService {
             return 0.0;
         }
         long hours = (minutes + 59) / 60;                   // started hours
-        double fee = 0;
+        double total = 0;
+        double feeOfThisDay = 0;
         for (int h = 0; h < hours; h++) {
             LocalTime hourStart = entry.plusHours(h).toLocalTime();
-            fee += tariff.hourlyRate() * (isPeak(hourStart) ? tariff.peakMultiplier() : 1.0);
+            feeOfThisDay += tariff.hourlyRate() * (isPeak(hourStart) ? tariff.peakMultiplier() : 1.0);
+            if ((h + 1) % 24 == 0) {                        // a full block of 24 hours is over
+                total += Math.min(feeOfThisDay, tariff.dailyCap());
+                feeOfThisDay = 0;
+            }
         }
-        long days = hours / 24;
-        double cap = tariff.dailyCap() * (days + 1);
-        return round(Math.min(fee, cap));
+        total += Math.min(feeOfThisDay, tariff.dailyCap()); // the last, started block
+        return Money.round(total);
     }
 
     @Override
     public String pay(double amount, PaymentMethod method) {
         // Pattern matching on the sealed PaymentMethod
-        String detail = switch (method) {
+        String paidBy = switch (method) {
             case Card(String last4) -> "card ****" + last4;
-            case Cash(double given) when given < amount ->
-                    throw new IllegalArgumentException("Not enough cash: " + given + " < " + amount);
-            case Cash(double given) -> "cash, change " + round(given - amount) + " TND";
-            case Wallet(String email) -> "wallet of " + email;
+            case Cash(double given) when given < amount -> throw new IllegalArgumentException(
+                    "Not enough cash: " + Money.format(given) + " given, " + Money.format(amount) + " to pay");
+            case Cash(double given) -> "cash, change " + Money.format(given - amount);
+            case Wallet(String email) -> "SmartPark wallet of " + email;
         };
         revenue += amount;
-        return "Paid %.2f TND by %s".formatted(amount, detail);       // F6.3 invoice line
+        return paidBy;
     }
 
     @Override
     public double totalRevenue() {
-        return round(revenue);
+        return Money.round(revenue);
     }
 
     @Override
@@ -83,9 +88,5 @@ public class BillingServiceImpl implements BillingService {
             if (!t.isBefore(p[0]) && t.isBefore(p[1])) return true;
         }
         return false;
-    }
-
-    private static double round(double v) {
-        return Math.round(v * 100) / 100.0;
     }
 }

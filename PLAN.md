@@ -142,7 +142,7 @@ Tests that follow a whole state change use the real in-memory repositories.
 | 3 ✅ | **M3**: `SensorSimulator` + simulator menu, OUT_OF_SERVICE ignores the sensor | 3, 8 |
 | 4 ✅ | **M4**: `ReservationRepository`, `SimulatedClock` (already added in step 3), `SchedulerService`, search + forecast, reserve/cancel, expiry, reminders | 4 (part) |
 | 5 ✅ | **M5**: `SessionRepository`, entry/exit by plate, visitor ticket, car parked by the simulator, payment before the barrier opens, manual barrier | 4, 5 |
-| 6 | **M6**: payment menu, invoice, revenue records | 2, 7 |
+| 6 ✅ | **M6**: payment menu, invoice, revenue records | 2, 7 |
 | 7 | **M7**: statistics screen, revenue today/total, forecast + suggested price, sample history | — |
 | 8 | **M8**: alert list for agents, driver messages, check every trigger | — |
 | 9 | README (build/run, demo scenario, feature → class table) + likely teacher questions | — |

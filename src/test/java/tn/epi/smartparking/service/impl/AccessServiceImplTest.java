@@ -29,6 +29,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -155,7 +156,7 @@ class AccessServiceImplTest {
         PaymentMethod card = new PaymentMethod.Card("1234");
         when(sessionRepository.findActiveByPlate("999 TU 1111")).thenReturn(Optional.of(visitorInside));
         when(billingService.computeFee(nine, exit)).thenReturn(4.5);
-        when(billingService.pay(4.5, card)).thenReturn("Paid 4.50 TND by card ****1234");
+        when(billingService.pay(4.5, card)).thenReturn("card ****1234");
 
         // Act
         ParkingSession.Closed closed = accessService.exit("999 TU 1111", card, exit);
@@ -165,6 +166,39 @@ class AccessServiceImplTest {
         assertThat(closed.spotId()).isEqualTo("L1-A-04");
         verify(sessionRepository).save(sessionCaptor.capture());
         assertThat(sessionCaptor.getValue()).isInstanceOf(ParkingSession.Closed.class);
+    }
+
+    @Test
+    void exit_shouldRefuseTheWallet_whenThePlateHasNoAccount() {
+        // Arrange: a visitor tries to pay with someone's wallet
+        LocalDateTime exit = nine.plusHours(2);
+        when(sessionRepository.findActiveByPlate("999 TU 1111")).thenReturn(Optional.of(visitorInside));
+        when(billingService.computeFee(nine, exit)).thenReturn(4.5);
+
+        // Act + Assert
+        assertThrows(IllegalArgumentException.class,
+                () -> accessService.exit("999 TU 1111", new PaymentMethod.Wallet("sami@mail.tn"), exit));
+        verify(billingService, never()).pay(anyDouble(), any(PaymentMethod.class));
+        verify(sessionRepository, never()).save(any(ParkingSession.class));
+    }
+
+    @Test
+    void exit_shouldAcceptTheOwnersWallet_andSendTheInvoice() {
+        // Arrange
+        LocalDateTime exit = nine.plusHours(2);
+        PaymentMethod wallet = new PaymentMethod.Wallet("sami@mail.tn");
+        ParkingSession.Active samiInside = new ParkingSession.Active("S1", "123 TU 4567", "L1-A-05", nine, false);
+        when(sessionRepository.findActiveByPlate("123 TU 4567")).thenReturn(Optional.of(samiInside));
+        when(userService.findUserByPlate("123 TU 4567")).thenReturn(Optional.of(sami));
+        when(billingService.computeFee(nine, exit)).thenReturn(4.5);
+        when(billingService.pay(4.5, wallet)).thenReturn("SmartPark wallet of sami@mail.tn");
+
+        // Act
+        accessService.exit("123 TU 4567", wallet, exit);
+
+        // Assert
+        verify(notificationService).notifyDriver("sami@mail.tn",
+                "Invoice S1: 4.50 TND, paid by SmartPark wallet of sami@mail.tn");
     }
 
     @Test

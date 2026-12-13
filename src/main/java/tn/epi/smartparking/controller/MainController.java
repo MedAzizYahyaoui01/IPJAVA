@@ -1,5 +1,6 @@
 package tn.epi.smartparking.controller;
 
+import tn.epi.smartparking.model.Money;
 import tn.epi.smartparking.model.ParkingSession;
 import tn.epi.smartparking.model.PaymentMethod;
 import tn.epi.smartparking.model.Role;
@@ -107,22 +108,26 @@ public class MainController extends MenuController {
         double fee = accessService.computeExitFee(plate, clock.now());
         PaymentMethod payment = null;
         if (fee > 0) {
-            System.out.printf("Fee: %.2f TND%n", fee);
-            payment = readPayment();
+            System.out.println("Fee: " + Money.format(fee));
+            payment = readPayment(plate);
         }
         ParkingSession.Closed closed = accessService.exit(plate, payment, clock.now());
-        System.out.println(closed.payment());
+        System.out.println(closed.invoice());
         System.out.println("Barrier opens. Goodbye!");
 
         sensorSimulator.carLeaves(closed.spotId());        // simulation: the spot is FREE again
     }
 
-    // F6.2 Pay (card or cash at the pay station)
-    private PaymentMethod readPayment() {
-        return switch (readLine("Pay by (1 = card, 2 = cash): ")) {
+    // F6.2 Pay (card, cash at the pay station, wallet)
+    private PaymentMethod readPayment(String plate) {
+        return switch (readLine("Pay by (1 = card, 2 = cash, 3 = SmartPark wallet): ")) {
             case "1" -> new PaymentMethod.Card(readLine("Last 4 digits of the card: "));
             case "2" -> new PaymentMethod.Cash(readDouble("Cash given (TND): "));
-            default -> throw new IllegalArgumentException("Payment must be 1 or 2");
+            case "3" -> new PaymentMethod.Wallet(userService.findUserByPlate(plate)     // the plate owner's account
+                    .map(User::email)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "The wallet is for registered drivers: please pay by card or cash")));
+            default -> throw new IllegalArgumentException("Payment must be 1, 2 or 3");
         };
     }
 

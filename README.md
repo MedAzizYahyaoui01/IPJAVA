@@ -34,7 +34,7 @@ Layered, as in the course examples (work in progress, see `PLAN.md` and `STATUS.
 
 | Package | Content |
 |---|---|
-| `model` | records, enums, sealed interfaces, `ParkingSpot` |
+| `model` | records, enums, sealed interfaces, `ParkingSpot`, `Money` (prints amounts) |
 | `repository` | storage interfaces: `UserRepository`, `SpotRepository`, `ReservationRepository`, `SessionRepository` |
 | `repository.impl` | their in-memory versions (`InMemoryUserRepository`, …) |
 | `service` | one interface per module (`UserService`, …) + `SchedulerService` (the timed jobs) |
@@ -56,7 +56,7 @@ Sample accounts: `admin@smartpark.tn / admin123`, `agent@smartpark.tn / agent123
 | M3 | Sensors & monitoring | `SensorEvent` (sealed), `SensorService`, `SensorSimulator` |
 | M4 | Reservation | `Reservation` (record), `ReservationService`, `SchedulerService` |
 | M5 | Access control | `ParkingSession` (sealed), `AccessService` |
-| M6 | Billing & payment | `Tariff` (record), `PaymentMethod` (sealed), `BillingService` |
+| M6 | Billing & payment | `Tariff` (record), `PaymentMethod` (sealed), `BillingService`, `Money`, `ParkingSession.Closed.invoice()` |
 | M7 | Analytics & prediction | `Snapshot` (record), `AnalyticsService` |
 | M8 | Notifications | `NotificationService` |
 

@@ -1,5 +1,6 @@
 package tn.epi.smartparking.model;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 /**
@@ -17,12 +18,33 @@ public sealed interface ParkingSession {
             implements ParkingSession {
 
         /** The session once the fee is paid. */
-        public Closed close(LocalDateTime exit, double fee, String payment) {
-            return new Closed(ticketId, plate, spotId, entry, exit, fee, payment);
+        public Closed close(LocalDateTime exit, double fee, String paidBy) {
+            return new Closed(ticketId, plate, spotId, entry, exit, fee, paidBy);
         }
     }
 
-    /** @param payment what the payment printed, e.g. "Paid 5.25 TND by card ****1234" */
+    /**
+     * A finished stay. The closed sessions are also the revenue records (M7).
+     *
+     * @param paidBy how the fee was paid, e.g. "card ****1234"
+     */
     record Closed(String ticketId, String plate, String spotId, LocalDateTime entry, LocalDateTime exit,
-                  double fee, String payment) implements ParkingSession {}
+                  double fee, String paidBy) implements ParkingSession {
+
+        /** F6.3 - The invoice, printed at the pay station. Its number is the ticket id. */
+        public String invoice() {
+            long minutes = Duration.between(entry, exit).toMinutes();
+            return """
+                    ------------- INVOICE %s -------------
+                    Plate:    %s
+                    Spot:     %s
+                    Entry:    %s %s
+                    Exit:     %s %s   (%d h %02d min)
+                    Amount:   %s
+                    Paid by:  %s
+                    --------------------------------------""".formatted(ticketId, plate, spotId,
+                    entry.toLocalDate(), entry.toLocalTime(), exit.toLocalDate(), exit.toLocalTime(),
+                    minutes / 60, minutes % 60, Money.format(fee), paidBy);
+        }
+    }
 }

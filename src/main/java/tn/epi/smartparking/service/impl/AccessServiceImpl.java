@@ -1,5 +1,6 @@
 package tn.epi.smartparking.service.impl;
 
+import tn.epi.smartparking.model.Money;
 import tn.epi.smartparking.model.ParkingSession;
 import tn.epi.smartparking.model.ParkingSpot;
 import tn.epi.smartparking.model.PaymentMethod;
@@ -69,13 +70,26 @@ public class AccessServiceImpl implements AccessService {
     public ParkingSession.Closed exit(String plate, PaymentMethod payment, LocalDateTime now) {
         ParkingSession.Active session = findCarInside(plate);
         double fee = billingService.computeFee(session.entry(), now);
+        Optional<User> owner = userService.findUserByPlate(session.plate());
+
+        // F6.2: only the owner of the plate can pay with their wallet (a visitor has none).
+        // Record pattern in instanceof: test the type and read the email in one step
+        if (payment instanceof PaymentMethod.Wallet(String email)
+                && (owner.isEmpty() || !owner.get().email().equalsIgnoreCase(email))) {
+            throw new IllegalArgumentException("Only the driver who owns plate " + session.plate()
+                    + " can pay with the SmartPark wallet");
+        }
 
         // Payment first: if it is refused, pay(...) throws and the session stays open (barrier closed)
-        String paid = fee == 0 ? "Free: stay shorter than " + billingService.getTariff().freeMinutes() + " minutes"
+        String paidBy = fee == 0 ? "nothing to pay (under " + billingService.getTariff().freeMinutes() + " minutes)"
                 : billingService.pay(fee, payment);
 
-        ParkingSession.Closed closed = session.close(now, fee, paid);
+        ParkingSession.Closed closed = session.close(now, fee, paidBy);
         sessionRepository.save(closed);                                          // replaces the Active one
+
+        // F6.3: a registered driver also gets the invoice (by email in a real system)
+        owner.ifPresent(driver -> notificationService.notifyDriver(driver.email(),
+                "Invoice " + closed.ticketId() + ": " + Money.format(fee) + ", paid by " + paidBy));
         return closed;                                                           // the barrier opens
     }
 

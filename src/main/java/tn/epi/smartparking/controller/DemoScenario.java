@@ -1,5 +1,6 @@
 package tn.epi.smartparking.controller;
 
+import tn.epi.smartparking.model.Money;
 import tn.epi.smartparking.model.PaymentMethod;
 import tn.epi.smartparking.model.Role;
 import tn.epi.smartparking.model.SensorEvent;
@@ -91,20 +92,34 @@ public class DemoScenario {
 
         System.out.println("\n[M5+M6] 11:40 the visitor leaves: fee, payment, then the barrier opens");
         LocalDateTime exitTime = t.withHour(11).withMinute(40);
-        System.out.println("  Stay 09:10-11:40, fee = " + accessService.computeExitFee("999 TU 1111", exitTime) + " TND");
+        System.out.println("  Stay 09:10-11:40, fee = " + Money.format(accessService.computeExitFee("999 TU 1111", exitTime)));
+        tryToExit("999 TU 1111", new PaymentMethod.Wallet("visitor@mail.tn"), exitTime);
+        tryToExit("999 TU 1111", new PaymentMethod.Cash(2), exitTime);
+        var closed = accessService.exit("999 TU 1111", new PaymentMethod.Cash(10), exitTime);
+        System.out.println(closed.invoice());
+        sensorService.handle(new SensorEvent.CarLeft(closed.spotId(), exitTime));
+
+        System.out.println("\n[M5+M6] 11:50 Lina leaves and pays with her SmartPark wallet (2 peak hours)");
+        var linaClosed = accessService.exit("456 TU 7890", new PaymentMethod.Wallet(lina.email()), t.withHour(11).withMinute(50));
+        System.out.println("  Fee " + Money.format(linaClosed.fee()) + ", paid by " + linaClosed.paidBy());
+        sensorService.handle(new SensorEvent.CarLeft(linaClosed.spotId(), linaClosed.exit()));
+
+        System.out.println("\n[M6] Daily cap: 24 h cost " + Money.format(billingService.computeFee(t, t.plusHours(24)))
+                + ", 25 h cost " + Money.format(billingService.computeFee(t, t.plusHours(25))));
+
+        ConsoleView.printLiveMap(parkingService.findAllSpots());
+        System.out.printf("%n[M7] Occupancy now: %.0f %%, forecast at 9h: %.0f %%, revenue: %s%n",
+                analyticsService.occupancyRate() * 100,
+                analyticsService.forecast(9).orElse(0) * 100,
+                Money.format(billingService.totalRevenue()));
+    }
+
+    /** An exit whose payment is refused: the barrier stays closed. */
+    private void tryToExit(String plate, PaymentMethod payment, LocalDateTime exitTime) {
         try {
-            accessService.exit("999 TU 1111", new PaymentMethod.Cash(2), exitTime);
+            accessService.exit(plate, payment, exitTime);
         } catch (IllegalArgumentException e) {
             System.out.println("  Refused: " + e.getMessage() + " -> the barrier stays closed");
         }
-        var closed = accessService.exit("999 TU 1111", new PaymentMethod.Cash(10), exitTime);
-        System.out.println("  " + closed.payment() + " -> the barrier opens");
-        sensorService.handle(new SensorEvent.CarLeft(closed.spotId(), exitTime));
-
-        ConsoleView.printLiveMap(parkingService.findAllSpots());
-        System.out.printf("%n[M7] Occupancy now: %.0f %%, forecast at 9h: %.0f %%, revenue: %.2f TND%n",
-                analyticsService.occupancyRate() * 100,
-                analyticsService.forecast(9).orElse(0) * 100,
-                billingService.totalRevenue());
     }
 }
