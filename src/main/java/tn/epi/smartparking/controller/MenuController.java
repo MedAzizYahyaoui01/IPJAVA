@@ -49,4 +49,24 @@ public abstract class MenuController {
         }
         return scanner.nextLine().trim();
     }
+
+    /** Reads a whole number. */
+    protected int readInt(String prompt) {
+        String text = readLine(prompt);
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("'" + text + "' is not a whole number");
+        }
+    }
+
+    /** Reads a decimal number; "2.5" and "2,5" are both accepted. */
+    protected double readDouble(String prompt) {
+        String text = readLine(prompt);
+        try {
+            return Double.parseDouble(text.replace(',', '.'));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("'" + text + "' is not a number");
+        }
+    }
 }

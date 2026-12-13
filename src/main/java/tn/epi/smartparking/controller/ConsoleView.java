@@ -1,7 +1,8 @@
 package tn.epi.smartparking.controller;
 
-import tn.epi.smartparking.model.ParkingLot;
+import tn.epi.smartparking.model.ParkingSpot;
 import tn.epi.smartparking.model.SpotStatus;
+import tn.epi.smartparking.model.Tariff;
 import tn.epi.smartparking.model.User;
 
 import java.util.List;
@@ -12,13 +13,35 @@ import java.util.TreeSet;
  */
 public class ConsoleView {
 
-    /** F3.2 - Every spot with its state, then the number of spots in each state. */
-    public static void printLiveMap(ParkingLot lot) {
-        System.out.println("\nLive map of " + lot.getName() + ":");
-        lot.allSpots().forEach(s -> System.out.println("  " + s));
+    /**
+     * F3.2 - One line per level and zone, then the number of spots in each state. Example:
+     * <pre>  L1-A  (4 free)  [ ]01D [ ]02E [R]03  [ ]04  [ ]05</pre>
+     */
+    public static void printLiveMap(List<ParkingSpot> spots) {
+        System.out.println("\nLive map   [ ] free  [R] reserved  [X] occupied  [#] out of service");
+        System.out.println("           D disabled  E electric  M motorbike   (spot id = L1-A-03)");
+
+        // The spots come sorted by id, so all the spots of a zone are next to each other
+        List<String> zones = spots.stream().map(ConsoleView::zoneOf).distinct().toList();
+        for (String zone : zones) {
+            List<ParkingSpot> spotsOfZone = spots.stream().filter(s -> zoneOf(s).equals(zone)).toList();
+            long free = spotsOfZone.stream().filter(ParkingSpot::isFree).count();
+            StringBuilder line = new StringBuilder();
+            for (ParkingSpot spot : spotsOfZone) {
+                line.append(cell(spot)).append(' ');
+            }
+            System.out.printf("  %s  (%d free)  %s%n", zone, free, line.toString().stripTrailing());
+        }
         System.out.printf("FREE %d | RESERVED %d | OCCUPIED %d | OUT_OF_SERVICE %d%n",
-                lot.count(SpotStatus.FREE), lot.count(SpotStatus.RESERVED),
-                lot.count(SpotStatus.OCCUPIED), lot.count(SpotStatus.OUT_OF_SERVICE));
+                count(spots, SpotStatus.FREE), count(spots, SpotStatus.RESERVED),
+                count(spots, SpotStatus.OCCUPIED), count(spots, SpotStatus.OUT_OF_SERVICE));
+    }
+
+    /** F2.3 */
+    public static void printTariff(Tariff tariff) {
+        System.out.printf("Tariff: %.2f TND per started hour, at most %.2f TND per day, x%.1f in peak hours,"
+                        + " first %d minutes free%n",
+                tariff.hourlyRate(), tariff.dailyCap(), tariff.peakMultiplier(), tariff.freeMinutes());
     }
 
     /** One account, without its password. */
@@ -38,6 +61,32 @@ public class ConsoleView {
             System.out.printf("  #%-3d %-7s %-22s %-22s %s%n",
                     user.id(), user.role(), user.fullName(), user.email(), plates(user));
         }
+    }
+
+    /** "L1-A" for the spot L1-A-03. */
+    private static String zoneOf(ParkingSpot spot) {
+        return "L" + spot.getLevel() + "-" + spot.getZone();
+    }
+
+    /** "[R]03 " = spot number 3, reserved, standard type. */
+    private static String cell(ParkingSpot spot) {
+        String state = switch (spot.getStatus()) {
+            case FREE -> " ";
+            case RESERVED -> "R";
+            case OCCUPIED -> "X";
+            case OUT_OF_SERVICE -> "#";
+        };
+        String type = switch (spot.getType()) {
+            case STANDARD -> " ";
+            case DISABLED -> "D";
+            case ELECTRIC -> "E";
+            case MOTORBIKE -> "M";
+        };
+        return "[" + state + "]" + "%02d".formatted(spot.getNumber()) + type;
+    }
+
+    private static long count(List<ParkingSpot> spots, SpotStatus status) {
+        return spots.stream().filter(s -> s.getStatus() == status).count();
     }
 
     private static String plates(User user) {

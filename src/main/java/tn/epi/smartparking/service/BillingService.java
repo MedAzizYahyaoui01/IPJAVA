@@ -1,6 +1,7 @@
 package tn.epi.smartparking.service;
 
 import tn.epi.smartparking.model.PaymentMethod;
+import tn.epi.smartparking.model.Tariff;
 
 import java.time.LocalDateTime;
 
@@ -21,4 +22,10 @@ public interface BillingService {
 
     /** Returns the total amount paid since the start (F7.2). */
     double totalRevenue();
+
+    /** Returns the tariff in use (F2.3). */
+    Tariff getTariff();
+
+    /** Replaces the tariff; the next fees use the new one (F2.3). */
+    void updateTariff(Tariff tariff);
 }

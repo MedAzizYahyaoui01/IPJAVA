@@ -2,9 +2,11 @@ package tn.epi.smartparking.service.impl;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import tn.epi.smartparking.model.ParkingLot;
 import tn.epi.smartparking.model.Reservation;
 import tn.epi.smartparking.model.SpotStatus;
+import tn.epi.smartparking.model.SpotType;
+import tn.epi.smartparking.repository.impl.InMemorySpotRepository;
+import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.ReservationService;
 
 import java.time.LocalDateTime;
@@ -15,13 +17,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class ReservationServiceImplTest {
 
     private final LocalDateTime nine = LocalDateTime.of(2026, 10, 26, 9, 0);
-    private ParkingLot lot;
+    private ParkingService parkingService;
     private ReservationService reservationService;
 
     @BeforeEach
     void setUp() {
-        lot = ParkingLot.demo();
-        reservationService = new ReservationServiceImpl(lot, new NotificationServiceImpl());
+        parkingService = new ParkingServiceImpl(new InMemorySpotRepository());
+        parkingService.addSpot(1, "A", 3, SpotType.STANDARD);
+        reservationService = new ReservationServiceImpl(parkingService, new NotificationServiceImpl());
     }
 
     @Test
@@ -72,6 +75,6 @@ class ReservationServiceImplTest {
     }
 
     private SpotStatus statusOf(String spotId) {
-        return lot.findSpot(spotId).orElseThrow().getStatus();
+        return parkingService.findSpot(spotId).getStatus();
     }
 }

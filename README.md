@@ -34,13 +34,13 @@ Layered, as in the course examples (work in progress, see `PLAN.md` and `STATUS.
 
 | Package | Content |
 |---|---|
-| `model` | records, enums, sealed interfaces, `ParkingSpot`, `ParkingLot` |
-| `repository` | storage interfaces (`UserRepository`, …) |
+| `model` | records, enums, sealed interfaces, `ParkingSpot` |
+| `repository` | storage interfaces (`UserRepository`, `SpotRepository`, …) |
 | `repository.impl` | in-memory versions (`InMemoryUserRepository`, …) |
 | `service` | one interface per module (`UserService`, …) |
 | `service.impl` | their implementations (`UserServiceImpl`, …) |
 | `controller` | console menus: `MainController`, `DriverController`, `AgentController`, `AdminController`; `ConsoleView` prints; `DemoScenario` = `--demo` |
-| `config` | `SampleData`: accounts loaded at startup |
+| `config` | `SampleData`: the car park (20 spots) and the accounts loaded at startup |
 | (root) | `SmartParkApplication`: `main`, creates the objects |
 
 Sample accounts: `admin@smartpark.tn / admin123`, `agent@smartpark.tn / agent123`,
@@ -51,7 +51,7 @@ Sample accounts: `admin@smartpark.tn / admin123`, `agent@smartpark.tn / agent123
 | # | Module | Main classes |
 |---|--------|--------------|
 | M1 | Users & authentication | `User` (record), `Role`, `UserService` |
-| M2 | Parking infrastructure | `ParkingLot`, `ParkingSpot`, `SpotType`, `SpotStatus` |
+| M2 | Parking infrastructure | `ParkingSpot`, `SpotType`, `SpotStatus`, `ParkingService` |
 | M3 | Sensors & monitoring | `SensorEvent` (sealed), `SensorService` |
 | M4 | Reservation | `Reservation` (record), `ReservationService` |
 | M5 | Access control | `ParkingSession` (sealed), `AccessService` |

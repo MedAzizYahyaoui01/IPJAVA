@@ -1,8 +1,8 @@
 package tn.epi.smartparking.controller;
 
-import tn.epi.smartparking.model.ParkingLot;
 import tn.epi.smartparking.model.Role;
 import tn.epi.smartparking.model.User;
+import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.UserService;
 
 import java.util.Scanner;
@@ -13,17 +13,17 @@ import java.util.Set;
  */
 public class MainController extends MenuController {
 
-    private final ParkingLot lot;
+    private final ParkingService parkingService;
     private final UserService userService;
     private final DriverController driverController;
     private final AgentController agentController;
     private final AdminController adminController;
 
-    public MainController(Scanner scanner, ParkingLot lot, UserService userService,
+    public MainController(Scanner scanner, ParkingService parkingService, UserService userService,
                           DriverController driverController, AgentController agentController,
                           AdminController adminController) {
         super(scanner);
-        this.lot = lot;
+        this.parkingService = parkingService;
         this.userService = userService;
         this.driverController = driverController;
         this.agentController = agentController;
@@ -50,7 +50,7 @@ public class MainController extends MenuController {
     @Override
     protected boolean handle(String choice) {
         switch (choice) {
-            case "1" -> ConsoleView.printLiveMap(lot);
+            case "1" -> ConsoleView.printLiveMap(parkingService.findAllSpots());
             case "2" -> register();
             case "3" -> logIn();
             default -> {

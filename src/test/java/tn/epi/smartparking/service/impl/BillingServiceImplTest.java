@@ -89,4 +89,16 @@ class BillingServiceImplTest {
         assertThrows(IllegalArgumentException.class,
                 () -> billingService.pay(4.5, new PaymentMethod.Cash(2)));
     }
+
+    @Test
+    void updateTariff_shouldChangeTheNextFees_whenAdminSetsANewHourlyRate() {
+        // Arrange: 12:00-14:30 = 3 started hours, off-peak
+        billingService.updateTariff(billingService.getTariff().withPrices(2.0, 20.0));
+
+        // Act
+        double fee = billingService.computeFee(day.withHour(12), day.withHour(14).withMinute(30));
+
+        // Assert
+        assertThat(fee).isEqualTo(6.0);
+    }
 }

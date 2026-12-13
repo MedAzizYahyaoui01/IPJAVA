@@ -138,7 +138,7 @@ Tests that follow a whole state change use the real in-memory repositories.
 |---|---|---|
 | 0 ✅ | Move the existing classes into `model` / `service` + `service.impl` / `controller` (no logic change), remove the unused H2 dependency, rewrite the tests in her style. The 12 tests stay green | — |
 | 1 ✅ | **M1**: `UserRepository`, phone field, login/logout, menu per role, register, add a plate, create staff, sample accounts | 1, 6 |
-| 2 | **M2**: `SpotRepository` + `ParkingService` (replaces `ParkingLot`), state machine, out of / back in service, add/remove spot, tariff, live map per zone | 3 (part) |
+| 2 ✅ | **M2**: `SpotRepository` + `ParkingService` (replaces `ParkingLot`), state machine, out of / back in service, add/remove spot, tariff, live map per zone | 3 (part) |
 | 3 | **M3**: `SensorSimulator` + simulator menu, OUT_OF_SERVICE ignores the sensor | 3, 8 |
 | 4 | **M4**: `ReservationRepository`, `SimulatedClock`, `SchedulerService`, search + forecast, reserve/cancel, expiry, reminders | 4 (part) |
 | 5 | **M5**: `SessionRepository`, entry/exit by plate, visitor ticket, car parked by the simulator, payment before the barrier opens, manual barrier | 4, 5 |

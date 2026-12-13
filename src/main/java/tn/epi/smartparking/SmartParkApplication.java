@@ -6,14 +6,16 @@ import tn.epi.smartparking.controller.AgentController;
 import tn.epi.smartparking.controller.DemoScenario;
 import tn.epi.smartparking.controller.DriverController;
 import tn.epi.smartparking.controller.MainController;
-import tn.epi.smartparking.model.ParkingLot;
 import tn.epi.smartparking.model.Tariff;
+import tn.epi.smartparking.repository.SpotRepository;
 import tn.epi.smartparking.repository.UserRepository;
+import tn.epi.smartparking.repository.impl.InMemorySpotRepository;
 import tn.epi.smartparking.repository.impl.InMemoryUserRepository;
 import tn.epi.smartparking.service.AccessService;
 import tn.epi.smartparking.service.AnalyticsService;
 import tn.epi.smartparking.service.BillingService;
 import tn.epi.smartparking.service.NotificationService;
+import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.ReservationService;
 import tn.epi.smartparking.service.SensorService;
 import tn.epi.smartparking.service.UserService;
@@ -21,6 +23,7 @@ import tn.epi.smartparking.service.impl.AccessServiceImpl;
 import tn.epi.smartparking.service.impl.AnalyticsServiceImpl;
 import tn.epi.smartparking.service.impl.BillingServiceImpl;
 import tn.epi.smartparking.service.impl.NotificationServiceImpl;
+import tn.epi.smartparking.service.impl.ParkingServiceImpl;
 import tn.epi.smartparking.service.impl.ReservationServiceImpl;
 import tn.epi.smartparking.service.impl.SensorServiceImpl;
 import tn.epi.smartparking.service.impl.UserServiceImpl;
@@ -38,24 +41,24 @@ import java.util.Scanner;
 public class SmartParkApplication {
 
     public static void main(String[] args) {
-        ParkingLot lot = ParkingLot.demo();
-
         // Repositories (in memory)
         UserRepository userRepository = new InMemoryUserRepository();
+        SpotRepository spotRepository = new InMemorySpotRepository();
 
         // Services
         NotificationService notificationService = new NotificationServiceImpl();
-        AnalyticsService analyticsService = new AnalyticsServiceImpl();
+        ParkingService parkingService = new ParkingServiceImpl(spotRepository);
+        AnalyticsService analyticsService = new AnalyticsServiceImpl(parkingService);
         UserService userService = new UserServiceImpl(userRepository);
         BillingService billingService = new BillingServiceImpl(Tariff.standard());
-        ReservationService reservationService = new ReservationServiceImpl(lot, notificationService);
+        ReservationService reservationService = new ReservationServiceImpl(parkingService, notificationService);
         AccessService accessService = new AccessServiceImpl(userService, reservationService, billingService);
-        SensorService sensorService = new SensorServiceImpl(lot, notificationService, analyticsService);
+        SensorService sensorService = new SensorServiceImpl(parkingService, notificationService, analyticsService);
 
-        SampleData.load(userService);
+        SampleData.load(userService, parkingService);
 
         if (args.length > 0 && args[0].equals("--demo")) {
-            new DemoScenario(lot, userService, reservationService, accessService,
+            new DemoScenario(parkingService, userService, reservationService, accessService,
                     sensorService, billingService, analyticsService).run();
             return;
         }
@@ -63,9 +66,9 @@ public class SmartParkApplication {
         // Controllers: one menu per actor, all reading the same keyboard
         Scanner scanner = new Scanner(System.in);
         DriverController driverController = new DriverController(scanner, userService);
-        AgentController agentController = new AgentController(scanner, lot);
-        AdminController adminController = new AdminController(scanner, lot, userService);
-        MainController mainController = new MainController(scanner, lot, userService,
+        AgentController agentController = new AgentController(scanner, parkingService);
+        AdminController adminController = new AdminController(scanner, parkingService, userService, billingService);
+        MainController mainController = new MainController(scanner, parkingService, userService,
                 driverController, agentController, adminController);
 
         System.out.println("Sample accounts: " + SampleData.ACCOUNTS);

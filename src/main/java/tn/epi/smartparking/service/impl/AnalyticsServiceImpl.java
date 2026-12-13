@@ -1,9 +1,9 @@
 package tn.epi.smartparking.service.impl;
 
-import tn.epi.smartparking.model.ParkingLot;
 import tn.epi.smartparking.model.Snapshot;
 import tn.epi.smartparking.model.SpotStatus;
 import tn.epi.smartparking.service.AnalyticsService;
+import tn.epi.smartparking.service.ParkingService;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -15,19 +15,24 @@ import java.util.OptionalDouble;
  */
 public class AnalyticsServiceImpl implements AnalyticsService {
 
+    private final ParkingService parkingService;
     private final List<Snapshot> history = new ArrayList<>();
 
-    @Override
-    public void recordSnapshot(ParkingLot lot, LocalDateTime at) {
-        history.add(new Snapshot(at, occupancyRate(lot)));
+    public AnalyticsServiceImpl(ParkingService parkingService) {
+        this.parkingService = parkingService;
     }
 
     @Override
-    public double occupancyRate(ParkingLot lot) {
-        long total = lot.allSpots().size() - lot.count(SpotStatus.OUT_OF_SERVICE);
-        if (total == 0) return 0;
-        long used = lot.count(SpotStatus.OCCUPIED) + lot.count(SpotStatus.RESERVED);
-        return (double) used / total;
+    public void recordSnapshot(LocalDateTime at) {
+        history.add(new Snapshot(at, occupancyRate()));
+    }
+
+    @Override
+    public double occupancyRate() {
+        long usable = parkingService.findAllSpots().size() - parkingService.countSpots(SpotStatus.OUT_OF_SERVICE);
+        if (usable == 0) return 0;
+        long used = parkingService.countSpots(SpotStatus.OCCUPIED) + parkingService.countSpots(SpotStatus.RESERVED);
+        return (double) used / usable;
     }
 
     /** Simple and explainable; can later be replaced by a weighted model. */

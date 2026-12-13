@@ -2,10 +2,12 @@ package tn.epi.smartparking.service.impl;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import tn.epi.smartparking.model.ParkingLot;
 import tn.epi.smartparking.model.SensorEvent;
 import tn.epi.smartparking.model.SpotStatus;
+import tn.epi.smartparking.model.SpotType;
+import tn.epi.smartparking.repository.impl.InMemorySpotRepository;
 import tn.epi.smartparking.service.NotificationService;
+import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.SensorService;
 
 import java.time.LocalDateTime;
@@ -15,15 +17,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SensorServiceImplTest {
 
     private final LocalDateTime now = LocalDateTime.of(2026, 10, 26, 10, 0);
-    private ParkingLot lot;
+    private ParkingService parkingService;
     private NotificationService notificationService;
     private SensorService sensorService;
 
     @BeforeEach
     void setUp() {
-        lot = ParkingLot.demo();
+        parkingService = new ParkingServiceImpl(new InMemorySpotRepository());
+        parkingService.addSpot(1, "A", 4, SpotType.STANDARD);
+        parkingService.addSpot(2, "B", 1, SpotType.DISABLED);
         notificationService = new NotificationServiceImpl();
-        sensorService = new SensorServiceImpl(lot, notificationService, new AnalyticsServiceImpl());
+        sensorService = new SensorServiceImpl(parkingService, notificationService,
+                new AnalyticsServiceImpl(parkingService));
     }
 
     @Test
@@ -48,6 +53,6 @@ class SensorServiceImplTest {
     }
 
     private SpotStatus statusOf(String spotId) {
-        return lot.findSpot(spotId).orElseThrow().getStatus();
+        return parkingService.findSpot(spotId).getStatus();
     }
 }

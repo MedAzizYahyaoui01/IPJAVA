@@ -22,7 +22,7 @@ public class BillingServiceImpl implements BillingService {
             {LocalTime.of(17, 0), LocalTime.of(19, 0)}
     };
 
-    private final Tariff tariff;
+    private Tariff tariff;
     private double revenue;
 
     public BillingServiceImpl(Tariff tariff) {
@@ -63,6 +63,19 @@ public class BillingServiceImpl implements BillingService {
     @Override
     public double totalRevenue() {
         return round(revenue);
+    }
+
+    @Override
+    public Tariff getTariff() {
+        return tariff;
+    }
+
+    @Override
+    public void updateTariff(Tariff tariff) {
+        if (tariff == null) {
+            throw new IllegalArgumentException("Tariff is required");
+        }
+        this.tariff = tariff;
     }
 
     static boolean isPeak(LocalTime t) {

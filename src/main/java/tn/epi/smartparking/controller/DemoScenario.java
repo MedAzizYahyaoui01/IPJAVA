@@ -1,6 +1,5 @@
 package tn.epi.smartparking.controller;
 
-import tn.epi.smartparking.model.ParkingLot;
 import tn.epi.smartparking.model.PaymentMethod;
 import tn.epi.smartparking.model.Role;
 import tn.epi.smartparking.model.SensorEvent;
@@ -8,6 +7,7 @@ import tn.epi.smartparking.model.User;
 import tn.epi.smartparking.service.AccessService;
 import tn.epi.smartparking.service.AnalyticsService;
 import tn.epi.smartparking.service.BillingService;
+import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.ReservationService;
 import tn.epi.smartparking.service.SensorService;
 import tn.epi.smartparking.service.UserService;
@@ -21,7 +21,7 @@ import java.util.Set;
  */
 public class DemoScenario {
 
-    private final ParkingLot lot;
+    private final ParkingService parkingService;
     private final UserService userService;
     private final ReservationService reservationService;
     private final AccessService accessService;
@@ -29,10 +29,10 @@ public class DemoScenario {
     private final BillingService billingService;
     private final AnalyticsService analyticsService;
 
-    public DemoScenario(ParkingLot lot, UserService userService, ReservationService reservationService,
+    public DemoScenario(ParkingService parkingService, UserService userService, ReservationService reservationService,
                         AccessService accessService, SensorService sensorService,
                         BillingService billingService, AnalyticsService analyticsService) {
-        this.lot = lot;
+        this.parkingService = parkingService;
         this.userService = userService;
         this.reservationService = reservationService;
         this.accessService = accessService;
@@ -43,8 +43,8 @@ public class DemoScenario {
 
     public void run() {
         LocalDateTime t = LocalDateTime.of(2026, 10, 26, 8, 30);
-        System.out.println("=== SmartPark demo: " + lot.getName() + " ===");
-        ConsoleView.printLiveMap(lot);
+        System.out.println("=== SmartPark demo ===");
+        ConsoleView.printLiveMap(parkingService.findAllSpots());
 
         System.out.println("\n[M1] A new driver registers with plate 456 TU 7890");
         User lina = userService.saveUser(new User(null, "Lina", "Haddad", "lina@mail.tn", "+216 22 333 444",
@@ -69,15 +69,18 @@ public class DemoScenario {
         System.out.println("\n[M3] Sensor fault on L2-A-05");
         sensorService.handle(new SensorEvent.SensorFault("L2-A-05", t.withHour(9).withMinute(30), "no signal"));
 
+        System.out.println("\n[M2] 10:00 an agent repairs it and puts L2-A-05 back in service");
+        System.out.println("  L2-A-05 is " + parkingService.putBackInService("L2-A-05").getStatus());
+
         System.out.println("\n[M5+M6] 11:40 visitor leaves -> fee, payment");
         var closed = accessService.exit("999 TU 1111", t.withHour(11).withMinute(40));
         sensorService.handle(new SensorEvent.CarLeft("L1-B-04", closed.exit()));
         System.out.println("  Stay 09:10-11:40, fee = " + closed.fee() + " TND");
         System.out.println("  " + billingService.pay(closed.fee(), new PaymentMethod.Cash(10)));
 
-        ConsoleView.printLiveMap(lot);
+        ConsoleView.printLiveMap(parkingService.findAllSpots());
         System.out.printf("%n[M7] Occupancy now: %.0f %%, forecast at 9h: %.0f %%, revenue: %.2f TND%n",
-                analyticsService.occupancyRate(lot) * 100,
+                analyticsService.occupancyRate() * 100,
                 analyticsService.forecast(9).orElse(0) * 100,
                 billingService.totalRevenue());
     }
