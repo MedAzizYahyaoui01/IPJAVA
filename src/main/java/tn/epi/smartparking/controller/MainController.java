@@ -3,7 +3,9 @@ package tn.epi.smartparking.controller;
 import tn.epi.smartparking.model.Role;
 import tn.epi.smartparking.model.User;
 import tn.epi.smartparking.service.ParkingService;
+import tn.epi.smartparking.service.SchedulerService;
 import tn.epi.smartparking.service.UserService;
+import tn.epi.smartparking.simulation.SimulatedClock;
 
 import java.util.Scanner;
 import java.util.Set;
@@ -15,17 +17,21 @@ public class MainController extends MenuController {
 
     private final ParkingService parkingService;
     private final UserService userService;
+    private final SchedulerService schedulerService;
+    private final SimulatedClock clock;
     private final DriverController driverController;
     private final AgentController agentController;
     private final AdminController adminController;
     private final SimulatorController simulatorController;
 
     public MainController(Scanner scanner, ParkingService parkingService, UserService userService,
-                          DriverController driverController, AgentController agentController,
+                          SchedulerService schedulerService, SimulatedClock clock, DriverController driverController, AgentController agentController,
                           AdminController adminController, SimulatorController simulatorController) {
         super(scanner);
         this.parkingService = parkingService;
         this.userService = userService;
+        this.schedulerService = schedulerService;
+        this.clock = clock;
         this.driverController = driverController;
         this.agentController = agentController;
         this.adminController = adminController;
@@ -42,12 +48,13 @@ public class MainController extends MenuController {
     protected void printMenu() {
         System.out.println("""
 
-                ==== SmartPark ====
+                ==== SmartPark (%s %s) ====
                 1. Live map
                 2. Register as a driver
                 3. Log in
                 4. Sensor simulator
-                0. Quit""");
+                5. Advance time
+                0. Quit""".formatted(clock.now().toLocalDate(), clock.now().toLocalTime()));
     }
 
     @Override
@@ -57,6 +64,7 @@ public class MainController extends MenuController {
             case "2" -> register();
             case "3" -> logIn();
             case "4" -> simulatorController.run();
+            case "5" -> advanceTime();
             default -> {
                 return false;
             }
@@ -77,6 +85,12 @@ public class MainController extends MenuController {
         User driver = new User(null, firstName, lastName, email, phone, password, Role.DRIVER, Set.of(plate));
         userService.saveUser(driver);
         System.out.println("Account created. You can now log in.");
+    }
+
+    // The scheduler runs at each simulated minute: reminders, expired reservations (F4.4, F8.1)
+    private void advanceTime() {
+        schedulerService.advanceTime(readInt("Minutes to advance (1-1440): "));
+        System.out.println("Time is now " + clock.now().toLocalTime() + ".");
     }
 
     // F1.2 Log in

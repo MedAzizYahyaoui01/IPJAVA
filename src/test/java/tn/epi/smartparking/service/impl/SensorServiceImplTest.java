@@ -2,15 +2,20 @@ package tn.epi.smartparking.service.impl;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tn.epi.smartparking.model.Role;
 import tn.epi.smartparking.model.SensorEvent;
 import tn.epi.smartparking.model.SpotStatus;
 import tn.epi.smartparking.model.SpotType;
+import tn.epi.smartparking.model.User;
+import tn.epi.smartparking.repository.impl.InMemoryReservationRepository;
 import tn.epi.smartparking.repository.impl.InMemorySpotRepository;
 import tn.epi.smartparking.service.NotificationService;
 import tn.epi.smartparking.service.ParkingService;
+import tn.epi.smartparking.service.ReservationService;
 import tn.epi.smartparking.service.SensorService;
 
 import java.time.LocalDateTime;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,7 +23,10 @@ class SensorServiceImplTest {
 
     private final LocalDateTime now = LocalDateTime.of(2026, 10, 26, 10, 0);
     private ParkingService parkingService;
+    private final User lina = new User(1L, "Lina", "Haddad", "lina@mail.tn", "", "pw", Role.DRIVER,
+            Set.of("456 TU 7890"));
     private NotificationService notificationService;
+    private ReservationService reservationService;
     private SensorService sensorService;
 
     @BeforeEach
@@ -27,7 +35,9 @@ class SensorServiceImplTest {
         parkingService.addSpot(1, "A", 4, SpotType.STANDARD);
         parkingService.addSpot(2, "B", 1, SpotType.DISABLED);
         notificationService = new NotificationServiceImpl();
-        sensorService = new SensorServiceImpl(parkingService, notificationService,
+        reservationService = new ReservationServiceImpl(new InMemoryReservationRepository(), parkingService,
+                notificationService);
+        sensorService = new SensorServiceImpl(parkingService, reservationService, notificationService,
                 new AnalyticsServiceImpl(parkingService));
     }
 
@@ -70,7 +80,7 @@ class SensorServiceImplTest {
     @Test
     void handle_shouldKeepTheReservation_whenSensorSaysCarLeftAReservedSpot() {
         // Arrange
-        parkingService.changeStatus("L1-A-04", SpotStatus.RESERVED);
+        reservationService.reserve(lina, "456 TU 7890", "L1-A-04", now.plusMinutes(30), now);
 
         // Act
         boolean applied = sensorService.handle(new SensorEvent.CarLeft("L1-A-04", now));
@@ -78,6 +88,34 @@ class SensorServiceImplTest {
         // Assert
         assertThat(applied).isFalse();
         assertThat(statusOf("L1-A-04")).isEqualTo(SpotStatus.RESERVED);
+        assertThat(reservationService.findAllReservations()).hasSize(1);
+    }
+
+    @Test
+    void handle_shouldUseTheReservation_whenCarParksOnItsReservedSpot() {
+        // Arrange
+        reservationService.reserve(lina, "456 TU 7890", "L1-A-04", now.plusMinutes(30), now);
+
+        // Act
+        sensorService.handle(new SensorEvent.CarDetected("L1-A-04", now.plusMinutes(25)));
+
+        // Assert
+        assertThat(statusOf("L1-A-04")).isEqualTo(SpotStatus.OCCUPIED);
+        assertThat(reservationService.findAllReservations()).isEmpty();
+    }
+
+    @Test
+    void handle_shouldCancelTheReservationAndTellTheDriver_whenAReservedSpotBreaks() {
+        // Arrange
+        reservationService.reserve(lina, "456 TU 7890", "L1-A-04", now.plusMinutes(30), now);
+
+        // Act
+        sensorService.handle(new SensorEvent.SensorFault("L1-A-04", now.plusMinutes(5), "no signal"));
+
+        // Assert
+        assertThat(statusOf("L1-A-04")).isEqualTo(SpotStatus.OUT_OF_SERVICE);
+        assertThat(reservationService.findAllReservations()).isEmpty();
+        assertThat(notificationService.sent()).anyMatch(m -> m.contains("lina@mail.tn") && m.contains("out of order"));
     }
 
     @Test

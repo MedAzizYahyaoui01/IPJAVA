@@ -1,6 +1,7 @@
 package tn.epi.smartparking.controller;
 
 import tn.epi.smartparking.model.ParkingSpot;
+import tn.epi.smartparking.model.Reservation;
 import tn.epi.smartparking.model.SpotStatus;
 import tn.epi.smartparking.model.Tariff;
 import tn.epi.smartparking.model.User;
@@ -42,6 +43,18 @@ public class ConsoleView {
         System.out.printf("Tariff: %.2f TND per started hour, at most %.2f TND per day, x%.1f in peak hours,"
                         + " first %d minutes free%n",
                 tariff.hourlyRate(), tariff.dailyCap(), tariff.peakMultiplier(), tariff.freeMinutes());
+    }
+
+    /** F4 - Active reservations, one per line. */
+    public static void printReservations(List<Reservation> reservations) {
+        System.out.println("\nReservations:");
+        if (reservations.isEmpty()) {
+            System.out.println("  (none)");
+        }
+        for (Reservation r : reservations) {
+            System.out.printf("  #%-3d %s  at %s, held until %s  %-12s %s%n", r.id(), r.spotId(),
+                    r.start().toLocalTime(), r.heldUntil().toLocalTime(), r.plate(), r.driverEmail());
+        }
     }
 
     /** One account, without its password. */

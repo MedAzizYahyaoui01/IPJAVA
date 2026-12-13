@@ -3,74 +3,149 @@ package tn.epi.smartparking.service.impl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tn.epi.smartparking.model.Reservation;
+import tn.epi.smartparking.model.Role;
 import tn.epi.smartparking.model.SpotStatus;
 import tn.epi.smartparking.model.SpotType;
+import tn.epi.smartparking.model.User;
+import tn.epi.smartparking.repository.impl.InMemoryReservationRepository;
 import tn.epi.smartparking.repository.impl.InMemorySpotRepository;
+import tn.epi.smartparking.service.NotificationService;
 import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.ReservationService;
 
 import java.time.LocalDateTime;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ReservationServiceImplTest {
 
-    private final LocalDateTime nine = LocalDateTime.of(2026, 10, 26, 9, 0);
+    private final LocalDateTime eight = LocalDateTime.of(2026, 10, 26, 8, 0);    // "now" in the tests
+    private final LocalDateTime nine = eight.plusHours(1);
+    private final User lina = new User(1L, "Lina", "Haddad", "lina@mail.tn", "", "pw", Role.DRIVER,
+            Set.of("456 TU 7890"));
+    private final User sami = new User(2L, "Sami", "Ben Salah", "sami@mail.tn", "", "pw", Role.DRIVER,
+            Set.of("123 TU 4567"));
+    private final User agent = new User(3L, "Amira", "Trabelsi", "agent@smartpark.tn", "", "pw", Role.AGENT,
+            Set.of());
+
     private ParkingService parkingService;
+    private NotificationService notificationService;
     private ReservationService reservationService;
 
     @BeforeEach
     void setUp() {
         parkingService = new ParkingServiceImpl(new InMemorySpotRepository());
         parkingService.addSpot(1, "A", 3, SpotType.STANDARD);
-        reservationService = new ReservationServiceImpl(parkingService, new NotificationServiceImpl());
+        notificationService = new NotificationServiceImpl();
+        reservationService = new ReservationServiceImpl(new InMemoryReservationRepository(), parkingService,
+                notificationService);
     }
 
     @Test
     void reserve_shouldMarkSpotReserved_whenSpotIsFree() {
         // Act
-        reservationService.reserve("d@x.tn", "123 TU 1", "L1-A-03", nine, nine.plusHours(2));
+        Reservation reservation = reservationService.reserve(lina, "456 TU 7890", "L1-A-03", nine, eight);
 
         // Assert
+        assertThat(reservation.id()).isEqualTo(1L);
+        assertThat(reservation.heldUntil()).isEqualTo(nine.plusMinutes(15));
         assertThat(statusOf("L1-A-03")).isEqualTo(SpotStatus.RESERVED);
     }
 
     @Test
     void reserve_shouldThrow_whenSpotIsAlreadyReserved() {
         // Arrange
-        reservationService.reserve("d@x.tn", "123 TU 1", "L1-A-03", nine, nine.plusHours(2));
+        reservationService.reserve(lina, "456 TU 7890", "L1-A-03", nine, eight);
 
         // Act + Assert
         assertThrows(IllegalStateException.class,
-                () -> reservationService.reserve("e@x.tn", "456 TU 2", "L1-A-03", nine, nine.plusHours(1)));
+                () -> reservationService.reserve(sami, "123 TU 4567", "L1-A-03", nine, eight));
     }
 
     @Test
-    void expireOverdue_shouldFreeSpot_whenDriverDoesNotComeWithin15Minutes() {
-        // Arrange
-        reservationService.reserve("d@x.tn", "123 TU 1", "L1-A-03", nine, nine.plusHours(2));
-
-        // Act
-        int expiredAt0910 = reservationService.expireOverdue(nine.plusMinutes(10));
-        int expiredAt0916 = reservationService.expireOverdue(nine.plusMinutes(16));
-
-        // Assert
-        assertThat(expiredAt0910).isEqualTo(0);
-        assertThat(expiredAt0916).isEqualTo(1);
+    void reserve_shouldThrow_whenPlateIsNotTheDriversOwn() {
+        assertThrows(IllegalArgumentException.class,
+                () -> reservationService.reserve(lina, "123 TU 4567", "L1-A-03", nine, eight));
         assertThat(statusOf("L1-A-03")).isEqualTo(SpotStatus.FREE);
     }
 
     @Test
-    void cancel_shouldFreeSpot_whenReservationExists() {
+    void reserve_shouldThrow_whenStartIsPast() {
+        assertThrows(IllegalArgumentException.class,
+                () -> reservationService.reserve(lina, "456 TU 7890", "L1-A-03", eight.minusHours(1), eight));
+    }
+
+    @Test
+    void expireOverdue_shouldFreeSpotAndTellDriver_whenDriverDoesNotComeWithin15Minutes() {
         // Arrange
-        Reservation reservation = reservationService.reserve("d@x.tn", "123 TU 1", "L1-A-03",
-                nine, nine.plusHours(2));
+        reservationService.reserve(lina, "456 TU 7890", "L1-A-03", nine, eight);
 
         // Act
-        reservationService.cancel(reservation.id());
+        int expiredAt0915 = reservationService.expireOverdue(nine.plusMinutes(15));
+        int expiredAt0916 = reservationService.expireOverdue(nine.plusMinutes(16));
 
         // Assert
+        assertThat(expiredAt0915).isEqualTo(0);
+        assertThat(expiredAt0916).isEqualTo(1);
+        assertThat(statusOf("L1-A-03")).isEqualTo(SpotStatus.FREE);
+        assertThat(notificationService.sent()).anyMatch(m -> m.contains("lina@mail.tn") && m.contains("expired"));
+    }
+
+    @Test
+    void expireOverdue_shouldLeaveTheSpot_whenTheCarArrivedOnIt() {
+        // Arrange: what the sensor does when the car parks on its reserved spot (bug 4)
+        reservationService.reserve(lina, "456 TU 7890", "L1-A-03", nine, eight);
+        reservationService.useReservationOn("L1-A-03");
+        parkingService.changeStatus("L1-A-03", SpotStatus.OCCUPIED);
+
+        // Act
+        int expired = reservationService.expireOverdue(nine.plusMinutes(30));
+
+        // Assert: the reservation is over, the car stays on its spot
+        assertThat(expired).isEqualTo(0);
+        assertThat(statusOf("L1-A-03")).isEqualTo(SpotStatus.OCCUPIED);
+        assertThat(reservationService.findAllReservations()).isEmpty();
+    }
+
+    @Test
+    void sendReminders_shouldRemindOnlyOnce_whenCalledEveryMinute() {
+        // Arrange
+        reservationService.reserve(lina, "456 TU 7890", "L1-A-03", nine, eight);
+
+        // Act: the scheduler runs every minute from 08:44 to 08:59
+        for (int minute = 44; minute <= 59; minute++) {
+            reservationService.sendReminders(eight.withMinute(minute));
+        }
+
+        // Assert
+        assertThat(notificationService.sent()).filteredOn(m -> m.contains("Reminder")).hasSize(1);
+    }
+
+    @Test
+    void cancel_shouldFreeSpot_whenDriverCancelsOwnReservation() {
+        // Arrange
+        Reservation reservation = reservationService.reserve(lina, "456 TU 7890", "L1-A-03", nine, eight);
+
+        // Act
+        reservationService.cancel(reservation.id(), lina);
+
+        // Assert
+        assertThat(statusOf("L1-A-03")).isEqualTo(SpotStatus.FREE);
+    }
+
+    @Test
+    void cancel_shouldRefuseAnotherDriver_butAllowAnAgent() {
+        // Arrange
+        Reservation reservation = reservationService.reserve(lina, "456 TU 7890", "L1-A-03", nine, eight);
+
+        // Act + Assert: Sami cannot cancel Lina's reservation
+        assertThrows(IllegalArgumentException.class, () -> reservationService.cancel(reservation.id(), sami));
+        assertThat(statusOf("L1-A-03")).isEqualTo(SpotStatus.RESERVED);
+
+        // Act + Assert: an agent can
+        reservationService.cancel(reservation.id(), agent);
         assertThat(statusOf("L1-A-03")).isEqualTo(SpotStatus.FREE);
     }
 

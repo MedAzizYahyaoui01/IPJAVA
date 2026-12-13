@@ -8,8 +8,8 @@
 | 1. M1 Users & authentication | ✅ done 2026-12-13 | 25 / 25 pass | Login + one menu per role; checked with a scripted console session |
 | 2. M2 Parking infrastructure | ✅ done 2026-12-13 | 38 / 38 pass | State rules of 6.3 in one place; agent and admin options checked with a scripted console session |
 | 3. M3 Sensors | ✅ done 2026-12-13 | 43 / 43 pass | Sensor simulator menu; checked with a scripted session that fills all 20 spots |
-| 4. M4 Reservation | next | | |
-| 5. M5 Access control | | | |
+| 4. M4 Reservation | ✅ done 2026-12-13 | 54 / 54 pass | Reserve, remind, use, cancel, expire; checked with a scripted session on the simulated clock |
+| 5. M5 Access control | next | | |
 | 6. M6 Billing & payment | | | |
 | 7. M7 Analytics | | | |
 | 8. M8 Notifications | | | |
@@ -29,6 +29,11 @@
 | F2.4 Spot out of service | DONE | Agent menu 2, 3 → `ParkingService.putOutOfService`, `putBackInService` |
 | F3.1 Real-time spot status | DONE | Main menu 4 (sensor simulator) → `SensorSimulator` → `SensorService.handle`: switch with `when` guards; ignored events are reported |
 | F3.3 Sensor fault | DONE (simplified: the fault is sent from the simulator, no timeout detection) | Simulator option 3 → spot OUT_OF_SERVICE + agent alert |
+| F4.1 Search free spots | DONE (simplified: by type, now; forecast for the chosen hour) | Driver menu 1 → `ParkingService.findFreeSpots`, `AnalyticsService.forecast` |
+| F4.2 Reserve (held 15 min after start) | DONE (start today, within 24 h; one reservation per plate; no end time, as in the spec) | Driver menu 2 → `ReservationService.reserve` |
+| F4.3 Cancel or modify | DONE (simplified: cancel; modify = cancel + reserve again) | Driver menu 4 (own), agent menu 5 (any) → `ReservationService.cancel` |
+| F4.4 Expire automatically | DONE | Main menu 5 (advance time) → `SchedulerService` → `ReservationService.expireOverdue` every simulated minute |
+| F8.1 Driver reminders | DONE (console) | `SchedulerService` → `ReservationService.sendReminders`, once per reservation, 15 min before the start |
 | F3.2 Live map | DONE | Menu option 1 everywhere → `ConsoleView.printLiveMap`: one line per level and zone, free count per zone |
 
 ### Bugs from the audit (§3)
@@ -39,11 +44,37 @@
 | 6 `createStaff` overwrote an account | ✅ fixed in step 1: every account goes through `saveUser`, which refuses a used email or plate |
 | 3 Sensor moves a spot that is OUT_OF_SERVICE | ✅ fixed: in step 2 `ParkingSpot.changeStatus` started refusing illegal moves; in step 3 `SensorServiceImpl.handle` ignores every car event on a closed spot (only the agent reopens it), and a "car left" on a RESERVED spot keeps the reservation |
 | 8 "Car park FULL" repeated after every event | ✅ fixed in step 3: the alert is sent only by the event that takes the last free spot |
-| 2, 4, 5, 7 | open, fixed in the steps listed in `PLAN.md` §5 |
+| 4 Reservation used up at the entry whatever its time, spot stuck RESERVED | ✅ fixed in step 4: the entry barrier no longer touches reservations. A reservation ends when its car is detected on its spot (`useReservationOn`, called by the sensor service), or by cancel, expiry or a sensor fault. So a spot is never stuck: no car on it 15 min after the start → FREE |
+| 2, 5, 7 | open, fixed in the steps listed in `PLAN.md` §5 |
 
 ### Points noted for later steps
-- Step 4: if a RESERVED spot is closed and then removed, its reservation still points to it; when it expires, `release` gets "Spot not found". The reservation should be cancelled when its spot is closed.
+- ~~Step 4: closing a reserved spot~~ ✅ solved in step 4: an agent must cancel the reservation first (the driver is told); a sensor fault on a reserved spot cancels it and tells the driver.
+- Step 5: the entry barrier should tell a driver with a reservation where their spot is, and the simulator should park that car on it.
 - Step 6 (bug 7): prices print with a comma (`1,50`) because of the French locale; the menu already accepts `2.5` and `2,5` as input.
+
+### Step 4 changes (M4)
+- One rule makes everything simple: **a reservation is active exactly while its spot is RESERVED.**
+  It ends when its car parks on it (used), when it is cancelled, when it expires (no-show), or when
+  its spot's sensor breaks. In the last three cases the spot goes back to FREE and the driver is told.
+- `Reservation` record: `id`, `driverEmail`, `plate`, `spotId`, `start`. No end time (the spec:
+  "held 15 minutes after the start time"; the driver pays for the real stay). `heldUntil()`,
+  `isExpired(now)`, `isStartingSoon(now)`.
+- New `ReservationRepository` + `InMemoryReservationRepository` (ids 1, 2, 3, ... like users).
+- `ReservationService`: `reserve(driver, plate, spot, start, now)` checks: own plate, start not past
+  and within 24 h, one reservation per plate, spot FREE. `cancel(id, user)`: drivers only their own.
+  `useReservationOn` / `cancelReservationOn` are called by the sensor service. `sendReminders` uses a
+  `Set` of reminded ids (`Set.add` returns false the second time).
+- New `SchedulerService` (the spec's "Scheduler" actor): `advanceTime(minutes)` moves the
+  `SimulatedClock` one minute at a time and runs the jobs at each minute (reminders, expiry), plus
+  an occupancy snapshot each full hour (F7.3).
+- `ParkingService.findFreeSpots(type)`; `putOutOfService` refuses a RESERVED spot.
+- `AccessService` no longer depends on `ReservationService` (it used up reservations: bug 4).
+- Menus: main 5 "Advance time" (the time is shown in the title); driver 1 search, 2 reserve,
+  3 my reservations, 4 cancel; agent 4 reservations, 5 cancel any. `MenuController.readTime`
+  accepts `9:30` and `09:30`; `toSpotType` is shared by the admin and driver menus.
+- `--demo`: Lina's reservation is used when her car parks; Sami's gets a reminder, then expires.
+- Tests: `ReservationServiceImplTest` 4 → 9, `SchedulerServiceImplTest` (2, Mockito), +3 in
+  `SensorServiceImplTest`, +2 in `ParkingServiceImplTest`.
 
 ### Step 3 changes (M3)
 - `SensorService.handle` returns `boolean`: `false` when the event is ignored. The rules are the

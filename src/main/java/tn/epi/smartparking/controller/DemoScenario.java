@@ -51,14 +51,18 @@ public class DemoScenario {
                 "lina123", Role.DRIVER, Set.of("456 TU 7890")));
         System.out.println("  Account #" + lina.id() + " created for " + lina.fullName());
 
-        System.out.println("\n[M4] She reserves L1-A-03 for 09:00-11:00");
-        var r = reservationService.reserve(lina.email(), "456 TU 7890", "L1-A-03",
-                t.withHour(9).withMinute(0), t.withHour(11).withMinute(0));
-        System.out.println("  Reservation " + r.id() + " -> spot " + r.spotId());
+        System.out.println("\n[M4] 08:30 Lina reserves L1-A-03 for 09:00, Sami reserves L1-B-03 for 10:00");
+        reservationService.reserve(lina, "456 TU 7890", "L1-A-03", t.withHour(9).withMinute(0), t);
+        User sami = userService.findUserByPlate("123 TU 4567").orElseThrow();
+        reservationService.reserve(sami, "123 TU 4567", "L1-B-03", t.withHour(10).withMinute(0), t);
+
+        System.out.println("\n[Scheduler] 08:45 reminders");
+        reservationService.sendReminders(t.withHour(8).withMinute(45));
 
         System.out.println("\n[M5] 08:55 known plate at entry -> barrier opens");
         var s1 = accessService.enter("456 TU 7890", t.withHour(8).withMinute(55));
         System.out.println("  Session " + s1.ticketId() + " (visitor=" + s1.visitor() + ")");
+        System.out.println("[M3] 09:00 her car is detected on L1-A-03 -> her reservation is used");
         sensorService.handle(new SensorEvent.CarDetected("L1-A-03", t.withHour(9)));
 
         System.out.println("\n[M5] 09:10 unknown plate -> visitor ticket");
@@ -69,8 +73,15 @@ public class DemoScenario {
         System.out.println("\n[M3] Sensor fault on L2-A-05");
         sensorService.handle(new SensorEvent.SensorFault("L2-A-05", t.withHour(9).withMinute(30), "no signal"));
 
+        System.out.println("\n[Scheduler] 09:45 reminders");
+        reservationService.sendReminders(t.withHour(9).withMinute(45));
+
         System.out.println("\n[M2] 10:00 an agent repairs it and puts L2-A-05 back in service");
         System.out.println("  L2-A-05 is " + parkingService.putBackInService("L2-A-05").getStatus());
+
+        System.out.println("\n[Scheduler] 10:16 Sami did not come: no-show");
+        int expired = reservationService.expireOverdue(t.withHour(10).withMinute(16));
+        System.out.println("  " + expired + " reservation expired, active now: " + reservationService.findAllReservations().size());
 
         System.out.println("\n[M5+M6] 11:40 visitor leaves -> fee, payment");
         var closed = accessService.exit("999 TU 1111", t.withHour(11).withMinute(40));

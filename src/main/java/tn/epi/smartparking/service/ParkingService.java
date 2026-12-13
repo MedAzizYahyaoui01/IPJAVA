@@ -25,6 +25,9 @@ public interface ParkingService {
     /** Number of spots in a state. */
     long countSpots(SpotStatus status);
 
+    /** The FREE spots of a type, or of every type when type is null (F4.1). */
+    List<ParkingSpot> findFreeSpots(SpotType type);
+
     /**
      * Adds a new FREE spot (F2.2).
      *
@@ -47,7 +50,12 @@ public interface ParkingService {
      */
     ParkingSpot changeStatus(String spotId, SpotStatus next);
 
-    /** An agent closes a spot, from any state (F2.4). */
+    /**
+     * An agent closes a spot (F2.4).
+     *
+     * @throws IllegalStateException if the spot is RESERVED: its reservation must be cancelled first,
+     *                               so the driver is told.
+     */
     ParkingSpot putOutOfService(String spotId);
 
     /**

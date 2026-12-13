@@ -1,38 +1,54 @@
 package tn.epi.smartparking.service;
 
 import tn.epi.smartparking.model.Reservation;
+import tn.epi.smartparking.model.User;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 /**
- * M4 - Service for reservations.
+ * M4 - Service for reservations (workflow 6.2).
+ * Rule: a reservation is active exactly while its spot is RESERVED.
  */
 public interface ReservationService {
 
     /**
-     * Reserves a free spot for a driver (F4.2). The spot becomes RESERVED.
+     * Reserves a free spot for one of the driver's plates (F4.2).
+     * The spot becomes RESERVED and is held until 15 minutes after the start.
      *
-     * @throws IllegalArgumentException if the spot does not exist.
-     * @throws IllegalStateException    if the spot is not free.
+     * @throws IllegalArgumentException if the spot does not exist, the plate is not the driver's,
+     *                                  or the start is past or more than 24 hours ahead.
+     * @throws IllegalStateException    if the spot is not free or the plate already has a reservation.
      */
-    Reservation reserve(String driverEmail, String plate, String spotId,
-                        LocalDateTime start, LocalDateTime end);
-
-    /** Cancels a reservation and frees its spot (F4.3). Does nothing if the id is unknown. */
-    void cancel(String reservationId);
+    Reservation reserve(User driver, String plate, String spotId, LocalDateTime start, LocalDateTime now);
 
     /**
-     * Expires the reservations whose driver did not come within 15 minutes of the start (F4.4).
+     * Cancels a reservation and frees its spot (F4.3). A driver can only cancel their own; an agent any.
+     *
+     * @throws IllegalArgumentException if the reservation does not exist or is another driver's.
+     */
+    void cancel(Long reservationId, User user);
+
+    /** All active reservations, sorted by start time (for the agents). */
+    List<Reservation> findAllReservations();
+
+    /** The active reservations of one driver. */
+    List<Reservation> findReservationsOf(String driverEmail);
+
+    /** A car parked on a RESERVED spot: its reservation is used, so it ends (called by the sensors). */
+    void useReservationOn(String spotId);
+
+    /** The spot of a reservation broke down: the reservation is cancelled and the driver told (F3.3). */
+    void cancelReservationOn(String spotId, String reason);
+
+    /** Scheduler, every minute: one reminder per reservation, in the 15 minutes before its start (F8.1). */
+    void sendReminders(LocalDateTime now);
+
+    /**
+     * Scheduler, every minute: the reservations whose car did not come within 15 minutes of the start
+     * expire, their spot becomes FREE and the driver is told (F4.4).
      *
      * @return how many reservations expired.
      */
     int expireOverdue(LocalDateTime now);
-
-    /** At the entry barrier: returns the reservation of this plate, if any, and uses it up (F5.1). */
-    Optional<Reservation> checkIn(String plate);
-
-    /** Returns the reservations that are not used, cancelled or expired yet. */
-    List<Reservation> activeReservations();
 }

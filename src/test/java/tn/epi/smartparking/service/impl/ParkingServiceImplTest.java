@@ -10,6 +10,7 @@ import tn.epi.smartparking.model.SpotStatus;
 import tn.epi.smartparking.model.SpotType;
 import tn.epi.smartparking.repository.SpotRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -79,6 +80,30 @@ class ParkingServiceImplTest {
         // Assert
         assertThat(spot.getStatus()).isEqualTo(SpotStatus.OCCUPIED);
         verify(spotRepository).save(spot);
+    }
+
+    @Test
+    void findFreeSpots_shouldReturnOnlyFreeSpotsOfTheType() {
+        // Arrange: L1-A-03 free standard, L1-A-04 occupied standard, L1-A-01 free disabled
+        ParkingSpot occupied = new ParkingSpot(1, "A", 4, SpotType.STANDARD);
+        occupied.changeStatus(SpotStatus.OCCUPIED);
+        ParkingSpot disabled = new ParkingSpot(1, "A", 1, SpotType.DISABLED);
+        when(spotRepository.findAll()).thenReturn(List.of(disabled, spot, occupied));
+
+        // Act + Assert
+        assertThat(parkingService.findFreeSpots(SpotType.STANDARD)).containsExactly(spot);
+        assertThat(parkingService.findFreeSpots(null)).containsExactly(disabled, spot);
+    }
+
+    @Test
+    void putOutOfService_shouldThrow_whenSpotIsReserved() {
+        // Arrange: the agent must cancel the reservation first, so the driver is told
+        spot.changeStatus(SpotStatus.RESERVED);
+        when(spotRepository.findById("L1-A-03")).thenReturn(Optional.of(spot));
+
+        // Act + Assert
+        assertThrows(IllegalStateException.class, () -> parkingService.putOutOfService("L1-A-03"));
+        verify(spotRepository, never()).save(any(ParkingSpot.class));
     }
 
     @Test

@@ -42,6 +42,14 @@ public class ParkingServiceImpl implements ParkingService {
     }
 
     @Override
+    public List<ParkingSpot> findFreeSpots(SpotType type) {
+        return findAllSpots().stream()
+                .filter(ParkingSpot::isFree)
+                .filter(spot -> type == null || spot.getType() == type)
+                .toList();
+    }
+
+    @Override
     public ParkingSpot addSpot(int level, String zone, int number, SpotType type) {
         ParkingSpot spot = new ParkingSpot(level, zone, number, type);   // checks the values
         spotRepository.findById(spot.getId()).ifPresent(existing -> {
@@ -69,7 +77,11 @@ public class ParkingServiceImpl implements ParkingService {
 
     @Override
     public ParkingSpot putOutOfService(String spotId) {
-        return changeStatus(spotId, SpotStatus.OUT_OF_SERVICE);
+        ParkingSpot spot = findSpot(spotId);
+        if (spot.getStatus() == SpotStatus.RESERVED) {
+            throw new IllegalStateException("Spot " + spot.getId() + " is RESERVED: cancel its reservation first");
+        }
+        return changeStatus(spot.getId(), SpotStatus.OUT_OF_SERVICE);
     }
 
     @Override

@@ -1,5 +1,10 @@
 package tn.epi.smartparking.controller;
 
+import tn.epi.smartparking.model.SpotType;
+
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Scanner;
 
 /**
@@ -68,5 +73,26 @@ public abstract class MenuController {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("'" + text + "' is not a number");
         }
+    }
+
+    /** Reads a time of day; "9:30" and "09:30" are both accepted. */
+    protected LocalTime readTime(String prompt) {
+        String text = readLine(prompt);
+        try {
+            return LocalTime.parse(text, DateTimeFormatter.ofPattern("H:mm"));
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("'" + text + "' is not a time like 09:30");
+        }
+    }
+
+    /** The spot type for a menu choice from 1 to 4. */
+    protected static SpotType toSpotType(String choice) {
+        return switch (choice) {
+            case "1" -> SpotType.STANDARD;
+            case "2" -> SpotType.DISABLED;
+            case "3" -> SpotType.ELECTRIC;
+            case "4" -> SpotType.MOTORBIKE;
+            default -> throw new IllegalArgumentException("Type must be 1, 2, 3 or 4");
+        };
     }
 }

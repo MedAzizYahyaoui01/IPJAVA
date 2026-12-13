@@ -7,6 +7,7 @@ import tn.epi.smartparking.model.Tariff;
 import tn.epi.smartparking.model.User;
 import tn.epi.smartparking.service.BillingService;
 import tn.epi.smartparking.service.ParkingService;
+import tn.epi.smartparking.service.ReservationService;
 import tn.epi.smartparking.service.UserService;
 
 import java.util.Scanner;
@@ -20,9 +21,9 @@ public class AdminController extends AgentController {
     private final UserService userService;
     private final BillingService billingService;
 
-    public AdminController(Scanner scanner, ParkingService parkingService, UserService userService,
-                           BillingService billingService) {
-        super(scanner, parkingService);
+    public AdminController(Scanner scanner, ParkingService parkingService, ReservationService reservationService,
+                           UserService userService, BillingService billingService) {
+        super(scanner, parkingService, reservationService);
         this.userService = userService;
         this.billingService = billingService;
     }
@@ -78,13 +79,7 @@ public class AdminController extends AgentController {
         int level = readInt("Level (0-9): ");
         String zone = readLine("Zone (one letter): ");
         int number = readInt("Number (1-99): ");
-        SpotType type = switch (readLine("Type (1 = standard, 2 = disabled, 3 = electric, 4 = motorbike): ")) {
-            case "1" -> SpotType.STANDARD;
-            case "2" -> SpotType.DISABLED;
-            case "3" -> SpotType.ELECTRIC;
-            case "4" -> SpotType.MOTORBIKE;
-            default -> throw new IllegalArgumentException("Type must be 1, 2, 3 or 4");
-        };
+        SpotType type = toSpotType(readLine("Type (1 = standard, 2 = disabled, 3 = electric, 4 = motorbike): "));
         ParkingSpot spot = parkingService.addSpot(level, zone, number, type);
         System.out.println("Spot " + spot.getId() + " added.");
     }

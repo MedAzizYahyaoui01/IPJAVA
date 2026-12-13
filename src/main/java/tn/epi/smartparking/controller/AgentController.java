@@ -3,6 +3,7 @@ package tn.epi.smartparking.controller;
 import tn.epi.smartparking.model.ParkingSpot;
 import tn.epi.smartparking.model.User;
 import tn.epi.smartparking.service.ParkingService;
+import tn.epi.smartparking.service.ReservationService;
 
 import java.util.Scanner;
 
@@ -13,11 +14,13 @@ import java.util.Scanner;
 public class AgentController extends MenuController {
 
     protected final ParkingService parkingService;
+    protected final ReservationService reservationService;
     protected User staff;     // the logged-in agent or admin
 
-    public AgentController(Scanner scanner, ParkingService parkingService) {
+    public AgentController(Scanner scanner, ParkingService parkingService, ReservationService reservationService) {
         super(scanner);
         this.parkingService = parkingService;
+        this.reservationService = reservationService;
     }
 
     /** Shows the menu until the agent logs out. */
@@ -38,7 +41,9 @@ public class AgentController extends MenuController {
         System.out.println("""
                 1. Live map
                 2. Put a spot out of service
-                3. Put a spot back in service""");
+                3. Put a spot back in service
+                4. Reservations
+                5. Cancel a reservation""");
     }
 
     @Override
@@ -47,6 +52,8 @@ public class AgentController extends MenuController {
             case "1" -> ConsoleView.printLiveMap(parkingService.findAllSpots());
             case "2" -> putOutOfService();
             case "3" -> putBackInService();
+            case "4" -> ConsoleView.printReservations(reservationService.findAllReservations());
+            case "5" -> cancelReservation();
             default -> {
                 return false;
             }
@@ -58,6 +65,13 @@ public class AgentController extends MenuController {
     private void putOutOfService() {
         ParkingSpot spot = parkingService.putOutOfService(readLine("Spot id (e.g. L1-A-03): "));
         System.out.println("Spot " + spot.getId() + " is now " + spot.getStatus() + ".");
+    }
+
+    // F4.3 An agent can cancel any reservation; the driver is told
+    private void cancelReservation() {
+        ConsoleView.printReservations(reservationService.findAllReservations());
+        reservationService.cancel((long) readInt("Reservation number: "), staff);
+        System.out.println("Reservation cancelled.");
     }
 
     // F2.4 The spot is repaired
