@@ -13,7 +13,7 @@
 | 6. M6 Billing & payment | ✅ done 2026-12-13 | 70 / 70 pass | Card, cash, wallet; invoice; bugs 2 and 7 fixed; checked with the demo and a scripted session |
 | 7. M7 Analytics | ✅ done 2026-12-13 | 76 / 76 pass | Statistics screen (agent), revenue report (admin), 7 days of sample history; checked with the demo and a scripted session |
 | 8. M8 Notifications | ✅ done 2026-12-13 | 79 / 79 pass | Alerts list (agent), messages (driver), every trigger checked; demo and a scripted session |
-| 9. README + teacher Q&A | next | | |
+| 9. README + teacher Q&A | ✅ done 2026-12-13 | 79 / 79 pass | README rewritten; its demo scenario was played through the menus, and its build commands were run |
 
 ### Features now (only the ones changed since the audit; the rest are as in §5 below)
 
@@ -21,7 +21,7 @@
 |---|---|---|
 | F1.1 Create a driver account | DONE | Main menu 4 → `UserService.saveUser` (checks in the `User` record) |
 | F1.2 Log in / log out | DONE | Main menu 5 → `UserService.login`; menu 0 = log out |
-| F1.3 Manage vehicles | DONE (simplified: add a plate) | Driver menu 2 → `UserService.addPlate`, `User.withPlate` |
+| F1.3 Manage vehicles | DONE (simplified: add a plate) | Driver menu 6 → `UserService.addPlate`, `User.withPlate` |
 | F1.4 Staff accounts and roles | DONE (simplified: create + list, no role change) | Admin menu 11, 12 |
 | F2.1 Car parks, levels, zones | DONE (simplified: one car park, built at startup) | `SampleData.loadSpots` |
 | F2.2 Add / remove spots | DONE | Admin menu 13, 14 → `ParkingService.addSpot`, `removeSpot` (only a FREE or OUT_OF_SERVICE spot) |
@@ -30,7 +30,7 @@
 | F3.1 Real-time spot status | DONE | Main menu 6 (sensor simulator) → `SensorSimulator` → `SensorService.handle`: switch with `when` guards; ignored events are reported |
 | F3.3 Sensor fault | DONE (simplified: the fault is sent from the simulator, no timeout detection) | Simulator option 3 → spot OUT_OF_SERVICE + agent alert |
 | F4.1 Search free spots | DONE (simplified: by type, now; forecast for the chosen hour) | Driver menu 1 → `ParkingService.findFreeSpots`, `AnalyticsService.forecast` |
-| F4.2 Reserve (held 15 min after start) | DONE (start today, within 24 h; one reservation per plate; no end time, as in the spec) | Driver menu 2 → `ReservationService.reserve` |
+| F4.2 Reserve (held 15 min after start) | DONE (start today, within 24 h; one reservation per plate; no end time, as in the spec) | Driver menu 2 → `ReservationService.reserve`. A spot that is not free → the free spots of the same type are suggested (workflow 6.2, "spot free? no") |
 | F4.3 Cancel or modify | DONE (simplified: cancel; modify = cancel + reserve again) | Driver menu 4 (own), agent menu 5 (any) → `ReservationService.cancel` |
 | F4.4 Expire automatically | DONE | Main menu 7 (advance time) → `SchedulerService` → `ReservationService.expireOverdue` every simulated minute |
 | F5.1 Plate at the entry, barrier opens | DONE | Main menu 2 → `AccessService.enter`: sends the car to its reserved spot (if it arrives within 15 min of the start) or to the first free standard spot; the simulator parks it |
@@ -83,6 +83,25 @@ Each message has the time of the simulated clock (`Notification` record).
 - ~~Step 4: closing a reserved spot~~ ✅ solved in step 4: an agent must cancel the reservation first (the driver is told); a sensor fault on a reserved spot cancels it and tells the driver.
 - ~~Step 5: tell a driver with a reservation where their spot is~~ ✅ done in step 5.
 - ~~Step 6 (bug 7): prices print with a comma~~ ✅ fixed in step 6.
+
+### Step 9 changes (README)
+- `README.md` rewritten:
+  - build and run (Bash and Windows, IntelliJ, without Maven) and the sample accounts
+  - a 28-step demo scenario through the menus (workflows 6.1 and 6.2, a no-show, the admin)
+  - how the code is organised, with the path of one exit through the layers
+  - a table F1.1 … F8.2 → status, menu, class and method
+  - the business rules, the Java features with where they are used, and the tests per class
+  - likely teacher questions with short answers
+  - limits and roadmap
+- Checks:
+  - The demo scenario was played as a script through the menus, step by step.
+  - `mvnw compile exec:java` (with typed input), `--demo` and `mvnw test -Dtest=...` were run as
+    written.
+  - Each class, method, test name and menu number in the README was checked against the code.
+- One small code change, found while writing the scenario: workflow 6.2 has a "spot free? no →
+  suggest another" box, but the driver only got the error. `DriverController.reserve` now prints
+  the free spots of the same type when the chosen spot is taken (controller only, no rule change).
+- `STATUS.md`: F1.3 is driver menu 6 (was written 2).
 
 ### Step 8 changes (M8)
 - New record `model/Notification` (time, to, text). `to` is a driver email, or `AGENTS` for an

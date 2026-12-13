@@ -145,7 +145,7 @@ Tests that follow a whole state change use the real in-memory repositories.
 | 6 ✅ | **M6**: payment menu, invoice, revenue records | 2, 7 |
 | 7 ✅ | **M7**: statistics screen, revenue today/total, forecast + suggested price, sample history | — |
 | 8 ✅ | **M8**: alert list for agents, driver messages, check every trigger | — |
-| 9 | README (build/run, demo scenario, feature → class table) + likely teacher questions | — |
+| 9 ✅ | README (build/run, demo scenario, feature → class table) + likely teacher questions | — |
 
 After each step: compile, run the tests, update `STATUS.md`, give a short summary, and wait for "next".
 

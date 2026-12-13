@@ -91,8 +91,7 @@ public class DriverController extends MenuController {
         if (free.isEmpty()) {
             System.out.println("No free spot of this type now. Try another type, or later.");
         } else {
-            System.out.println("Free now (" + free.size() + "): "
-                    + String.join(", ", free.stream().map(ParkingSpot::getId).toList()));
+            System.out.println("Free now (" + free.size() + "): " + idsOf(free));
         }
 
         OptionalDouble forecast = analyticsService.forecast(time.getHour());
@@ -106,13 +105,24 @@ public class DriverController extends MenuController {
 
     // F4.2 Reserve a spot (held 15 minutes after the start time)
     private void reserve() {
-        String spotId = readLine("Spot id (e.g. L1-A-03): ");
+        ParkingSpot spot = parkingService.findSpot(readLine("Spot id (e.g. L1-A-03): "));
+        if (!spot.isFree()) {
+            // Workflow 6.2: "Spot free? no -> suggest another one"
+            List<ParkingSpot> others = parkingService.findFreeSpots(spot.getType());
+            System.out.println("Spot " + spot.getId() + " is " + spot.getStatus() + ". Free " + spot.getType()
+                    + " spots now: " + (others.isEmpty() ? "none, try later" : idsOf(others)));
+            return;
+        }
         String plate = choosePlate();
         LocalTime time = readTime("Start time today (HH:MM): ");
         LocalDateTime start = clock.now().toLocalDate().atTime(time);
 
-        Reservation reservation = reservationService.reserve(driver, plate, spotId, start, clock.now());
+        Reservation reservation = reservationService.reserve(driver, plate, spot.getId(), start, clock.now());
         System.out.println("Done: reservation #" + reservation.id() + ".");
+    }
+
+    private static String idsOf(List<ParkingSpot> spots) {
+        return String.join(", ", spots.stream().map(ParkingSpot::getId).toList());
     }
 
     // F4.3 Cancel a reservation
