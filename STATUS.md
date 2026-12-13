@@ -11,8 +11,8 @@
 | 4. M4 Reservation | ✅ done 2026-12-13 | 54 / 54 pass | Reserve, remind, use, cancel, expire; checked with a scripted session on the simulated clock |
 | 5. M5 Access control | ✅ done 2026-12-13 | 64 / 64 pass | Entry → spot → exit → payment → barrier; checked with a scripted session and the demo |
 | 6. M6 Billing & payment | ✅ done 2026-12-13 | 70 / 70 pass | Card, cash, wallet; invoice; bugs 2 and 7 fixed; checked with the demo and a scripted session |
-| 7. M7 Analytics | next | | |
-| 8. M8 Notifications | | | |
+| 7. M7 Analytics | ✅ done 2026-12-13 | 76 / 76 pass | Statistics screen (agent), revenue report (admin), 7 days of sample history; checked with the demo and a scripted session |
+| 8. M8 Notifications | next | | |
 | 9. README + teacher Q&A | | | |
 
 ### Features now (only the ones changed since the audit; the rest are as in §5 below)
@@ -41,6 +41,10 @@
 | F6.2 Pay (card, cash, wallet) | DONE (simulated gateway: a card is always accepted) | Exit (main menu 3) → `BillingService.pay`: sealed switch with a `when` guard for cash; the wallet only for the plate owner (`AccessServiceImpl.exit`, record pattern in `instanceof`) |
 | F6.3 Invoice | DONE (console) | `ParkingSession.Closed.invoice()`, printed at the pay station; a registered driver also gets it as a notification |
 | F6.4 Monthly pass | DROPPED (see `PLAN.md` §2) | — |
+| F7.1 Occupancy statistics | DONE (simplified: now, per zone, average per hour; no per-day report) | Agent menu 7 → `AnalyticsService.occupancyRate`, `occupancyByZone`, `forecast` |
+| F7.2 Revenue report per period | DONE | Admin menu 16 (first and last day, Enter = today) → `AnalyticsService.revenueBetween`, `totalRevenue`, from the closed sessions |
+| F7.3 Availability forecast | DONE | Agent menu 7 and driver search → `AnalyticsService.forecast` = average of the snapshots at that hour (sample history + one snapshot per simulated hour + one per sensor event) |
+| F7.4 Dynamic pricing | DONE (suggested only, not applied) | Agent menu 7 → `AnalyticsService.suggestedMultiplier`: x1.5 from 80 %, x1.2 from 60 % |
 | F8.1 Driver reminders | DONE (console) | `SchedulerService` → `ReservationService.sendReminders`, once per reservation, 15 min before the start |
 | F3.2 Live map | DONE | Menu option 1 everywhere → `ConsoleView.printLiveMap`: one line per level and zone, free count per zone |
 
@@ -61,6 +65,26 @@
 - ~~Step 4: closing a reserved spot~~ ✅ solved in step 4: an agent must cancel the reservation first (the driver is told); a sensor fault on a reserved spot cancels it and tells the driver.
 - ~~Step 5: tell a driver with a reservation where their spot is~~ ✅ done in step 5.
 - ~~Step 6 (bug 7): prices print with a comma~~ ✅ fixed in step 6.
+
+### Step 7 changes (M7)
+- `AnalyticsServiceImpl` now also gets the `SessionRepository`: the revenue is the sum of the fees
+  of the closed sessions (`instanceof ParkingSession.Closed closed`). `revenueBetween(from, to)`
+  (both days included, IAE if from is after to) and `totalRevenue()`. The revenue counter in
+  `BillingService` is removed, so there is one source for the revenue.
+- `occupancyByZone()`: one rate per zone in a `LinkedHashMap` (order of the live map). The rate
+  helper counts OCCUPIED + RESERVED over the spots that are not OUT_OF_SERVICE.
+- `ParkingSpot.getZoneId()` ("L1-A"), used by the live map and the statistics.
+- `SampleData` loads 7 past days, one snapshot per hour, from a fixed typical day (weekends at
+  half). No random numbers, so the screens are the same at every run. The suggested peaks
+  (x1.2 at 8h and 17h, x1.5 at 9h and 18h) match the tariff's peak windows.
+- Agent menu 7 "Statistics and forecast": occupancy now and per zone, then the 24 hours with the
+  forecast, a `#` bar and the suggested multiplier. The admin inherits it.
+- Admin menu 16 "Revenue report": first and last day (`MenuController.readDate`, Enter = today
+  on the simulated clock), then the revenue of the period and since the start.
+- `--demo`: the M7 line shows the forecast at 9h, the suggested price and the revenue of the day.
+- Tests: `AnalyticsServiceImplTest` (6): rate with OUT_OF_SERVICE ignored, rate per zone,
+  forecast = average (empty without data), suggested multiplier, revenue of a period (an active
+  session does not count), first day after the last day.
 
 ### Step 6 changes (M6)
 - `computeFee` (bug 2): the hours are added up day by day, and each block of 24 hours is capped at

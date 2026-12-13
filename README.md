@@ -57,7 +57,7 @@ Sample accounts: `admin@smartpark.tn / admin123`, `agent@smartpark.tn / agent123
 | M4 | Reservation | `Reservation` (record), `ReservationService`, `SchedulerService` |
 | M5 | Access control | `ParkingSession` (sealed), `AccessService` |
 | M6 | Billing & payment | `Tariff` (record), `PaymentMethod` (sealed), `BillingService`, `Money`, `ParkingSession.Closed.invoice()` |
-| M7 | Analytics & prediction | `Snapshot` (record), `AnalyticsService` |
+| M7 | Analytics & prediction | `Snapshot` (record), `AnalyticsService` (occupancy, forecast, suggested price, revenue), `SampleData` history |
 | M8 | Notifications | `NotificationService` |
 
 ## Actors
@@ -92,7 +92,7 @@ System: **Spot sensor**, **Plate camera (ANPR)**, **Payment gateway**, **Schedul
 - [ ] Replace in-memory storage with JDBC (H2 embedded)
 - [ ] Sensor simulator as a background thread (today: a console menu), or real ESP32 sensors over MQTT
 - [ ] JavaFX dashboard or REST API (Spring Boot)
-- [ ] Monthly subscriptions (F6.4) and revenue report per period (F7.2)
+- [ ] Monthly subscriptions (F6.4)
 
 ## Author
 

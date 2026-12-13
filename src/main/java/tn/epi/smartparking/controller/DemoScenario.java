@@ -108,10 +108,12 @@ public class DemoScenario {
                 + ", 25 h cost " + Money.format(billingService.computeFee(t, t.plusHours(25))));
 
         ConsoleView.printLiveMap(parkingService.findAllSpots());
-        System.out.printf("%n[M7] Occupancy now: %.0f %%, forecast at 9h: %.0f %%, revenue: %s%n",
+        System.out.printf("%n[M7] Occupancy now: %.0f %%. Forecast at 9h: %.0f %% (history average), suggested price x%s%n",
                 analyticsService.occupancyRate() * 100,
                 analyticsService.forecast(9).orElse(0) * 100,
-                Money.format(billingService.totalRevenue()));
+                analyticsService.suggestedMultiplier(9));
+        System.out.println("     Revenue on " + t.toLocalDate() + ": "
+                + Money.format(analyticsService.revenueBetween(t.toLocalDate(), t.toLocalDate())));
     }
 
     /** An exit whose payment is refused: the barrier stays closed. */

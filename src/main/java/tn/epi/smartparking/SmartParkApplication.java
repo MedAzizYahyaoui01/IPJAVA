@@ -60,7 +60,7 @@ public class SmartParkApplication {
         // Services
         NotificationService notificationService = new NotificationServiceImpl();
         ParkingService parkingService = new ParkingServiceImpl(spotRepository);
-        AnalyticsService analyticsService = new AnalyticsServiceImpl(parkingService);
+        AnalyticsService analyticsService = new AnalyticsServiceImpl(parkingService, sessionRepository);
         UserService userService = new UserServiceImpl(userRepository);
         BillingService billingService = new BillingServiceImpl(Tariff.standard());
         ReservationService reservationService = new ReservationServiceImpl(reservationRepository, parkingService,
@@ -70,12 +70,12 @@ public class SmartParkApplication {
         SensorService sensorService = new SensorServiceImpl(parkingService, reservationService, notificationService,
                 analyticsService);
 
-        SampleData.load(userService, parkingService);
-
         // Simulation: the clock, the scheduler that it drives, and the sensors
         SimulatedClock clock = new SimulatedClock(LocalDateTime.now());
         SchedulerService schedulerService = new SchedulerServiceImpl(clock, reservationService, analyticsService);
         SensorSimulator sensorSimulator = new SensorSimulator(sensorService, clock);
+
+        SampleData.load(userService, parkingService, analyticsService, clock.now().toLocalDate());
 
         if (args.length > 0 && args[0].equals("--demo")) {
             new DemoScenario(parkingService, userService, reservationService, accessService,
@@ -88,9 +88,9 @@ public class SmartParkApplication {
         DriverController driverController = new DriverController(scanner, userService, parkingService,
                 reservationService, analyticsService, clock);
         AgentController agentController = new AgentController(scanner, parkingService, reservationService,
-                accessService);
+                accessService, analyticsService);
         AdminController adminController = new AdminController(scanner, parkingService, reservationService,
-                accessService, userService, billingService);
+                accessService, analyticsService, userService, billingService, clock);
         SimulatorController simulatorController = new SimulatorController(scanner, sensorSimulator,
                 parkingService, clock);
         MainController mainController = new MainController(scanner,

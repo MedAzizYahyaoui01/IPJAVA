@@ -2,6 +2,7 @@ package tn.epi.smartparking.controller;
 
 import tn.epi.smartparking.model.SpotType;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -76,6 +77,19 @@ public abstract class MenuController {
     }
 
     /** Reads a time of day; "9:30" and "09:30" are both accepted. */
+    /** Reads a day like 2026-12-13; Enter gives the default day. */
+    protected LocalDate readDate(String prompt, LocalDate ifEmpty) {
+        String text = readLine(prompt);
+        if (text.isEmpty()) {
+            return ifEmpty;
+        }
+        try {
+            return LocalDate.parse(text);       // format yyyy-mm-dd
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("'" + text + "' is not a day like 2026-12-13");
+        }
+    }
+
     protected LocalTime readTime(String prompt) {
         String text = readLine(prompt);
         try {

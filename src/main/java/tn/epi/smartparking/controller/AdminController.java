@@ -5,12 +5,16 @@ import tn.epi.smartparking.model.Role;
 import tn.epi.smartparking.model.SpotType;
 import tn.epi.smartparking.model.Tariff;
 import tn.epi.smartparking.model.User;
+import tn.epi.smartparking.model.Money;
 import tn.epi.smartparking.service.AccessService;
+import tn.epi.smartparking.service.AnalyticsService;
 import tn.epi.smartparking.service.BillingService;
 import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.ReservationService;
 import tn.epi.smartparking.service.UserService;
+import tn.epi.smartparking.simulation.SimulatedClock;
 
+import java.time.LocalDate;
 import java.util.Scanner;
 import java.util.Set;
 
@@ -21,12 +25,15 @@ public class AdminController extends AgentController {
 
     private final UserService userService;
     private final BillingService billingService;
+    private final SimulatedClock clock;
 
     public AdminController(Scanner scanner, ParkingService parkingService, ReservationService reservationService,
-                           AccessService accessService, UserService userService, BillingService billingService) {
-        super(scanner, parkingService, reservationService, accessService);
+                           AccessService accessService, AnalyticsService analyticsService,
+                           UserService userService, BillingService billingService, SimulatedClock clock) {
+        super(scanner, parkingService, reservationService, accessService, analyticsService);
         this.userService = userService;
         this.billingService = billingService;
+        this.clock = clock;
     }
 
     @Override
@@ -38,7 +45,8 @@ public class AdminController extends AgentController {
                 12. Create a staff account
                 13. Add a spot
                 14. Remove a spot
-                15. View and change the tariff""");
+                15. View and change the tariff
+                16. Revenue report""");
     }
 
     @Override
@@ -49,11 +57,22 @@ public class AdminController extends AgentController {
             case "13" -> addSpot();
             case "14" -> removeSpot();
             case "15" -> changeTariff();
+            case "16" -> showRevenue();
             default -> {
                 return super.handle(choice);   // an agent option
             }
         }
         return true;
+    }
+
+    // F7.2 Revenue report per period
+    private void showRevenue() {
+        LocalDate today = clock.now().toLocalDate();
+        LocalDate from = readDate("First day (yyyy-mm-dd, Enter = today): ", today);
+        LocalDate to = readDate("Last day (yyyy-mm-dd, Enter = " + from + "): ", from);
+        System.out.println("Revenue from " + from + " to " + to + ": "
+                + Money.format(analyticsService.revenueBetween(from, to)));
+        System.out.println("Revenue since the start: " + Money.format(analyticsService.totalRevenue()));
     }
 
     // F1.4 Manage staff accounts and roles

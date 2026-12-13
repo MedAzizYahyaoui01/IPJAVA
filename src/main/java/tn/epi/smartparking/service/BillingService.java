@@ -24,9 +24,6 @@ public interface BillingService {
      */
     String pay(double amount, PaymentMethod method);
 
-    /** Returns the total amount paid since the start (F7.2). */
-    double totalRevenue();
-
     /** Returns the tariff in use (F2.3). */
     Tariff getTariff();
 

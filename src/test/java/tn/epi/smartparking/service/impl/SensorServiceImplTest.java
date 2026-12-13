@@ -8,6 +8,7 @@ import tn.epi.smartparking.model.SpotStatus;
 import tn.epi.smartparking.model.SpotType;
 import tn.epi.smartparking.model.User;
 import tn.epi.smartparking.repository.impl.InMemoryReservationRepository;
+import tn.epi.smartparking.repository.impl.InMemorySessionRepository;
 import tn.epi.smartparking.repository.impl.InMemorySpotRepository;
 import tn.epi.smartparking.service.NotificationService;
 import tn.epi.smartparking.service.ParkingService;
@@ -38,7 +39,7 @@ class SensorServiceImplTest {
         reservationService = new ReservationServiceImpl(new InMemoryReservationRepository(), parkingService,
                 notificationService);
         sensorService = new SensorServiceImpl(parkingService, reservationService, notificationService,
-                new AnalyticsServiceImpl(parkingService));
+                new AnalyticsServiceImpl(parkingService, new InMemorySessionRepository()));
     }
 
     @Test

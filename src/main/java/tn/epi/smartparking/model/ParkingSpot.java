@@ -40,6 +40,11 @@ public class ParkingSpot {
     public SpotType getType()     { return type; }
     public SpotStatus getStatus() { return status; }
 
+    /** The level and zone of the spot, e.g. "L1-A". */
+    public String getZoneId() {
+        return "L" + level + "-" + zone;
+    }
+
     public boolean isFree() {
         return status == SpotStatus.FREE;
     }

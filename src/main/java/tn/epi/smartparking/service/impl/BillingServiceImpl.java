@@ -24,7 +24,6 @@ public class BillingServiceImpl implements BillingService {
     };
 
     private Tariff tariff;
-    private double revenue;
 
     public BillingServiceImpl(Tariff tariff) {
         this.tariff = tariff;
@@ -61,13 +60,7 @@ public class BillingServiceImpl implements BillingService {
             case Cash(double given) -> "cash, change " + Money.format(given - amount);
             case Wallet(String email) -> "SmartPark wallet of " + email;
         };
-        revenue += amount;
         return paidBy;
-    }
-
-    @Override
-    public double totalRevenue() {
-        return Money.round(revenue);
     }
 
     @Override

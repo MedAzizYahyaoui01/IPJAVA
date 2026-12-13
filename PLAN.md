@@ -80,7 +80,7 @@ tn.epi.smartparking
 | F6.3 | SIMPLIFY | Invoice text printed at the exit (number, plate, times, amount, method); "sent" = console | No email in scope | `String.formatted` (fixes bug 7) |
 | F6.4 | **DROP** | — | Needs subscription tariffs, validity dates and a new entry rule; not part of the two workflows | — |
 | F7.1 | SIMPLIFY | Occupancy now (overall + per zone) and the average per hour from history. No per-day report | Enough to show statistics | Streams `filter`, `count`, `average` |
-| F7.2 | SIMPLIFY | Revenue today and in total, from closed sessions | "Per period" reduced to one day | Streams `sum`; `instanceof Closed(...)` record pattern |
+| F7.2 | KEEP | Revenue between two days (Enter = today) and in total, from closed sessions | A period is just two dates | `for` loop, `instanceof Closed closed` |
 | F7.3 | KEEP | Forecast at hour h = average of past snapshots at h (existing). Scheduler adds a snapshot each simulated hour | The spec's method, easy to explain | Streams `average()`, `OptionalDouble` |
 | F7.4 | SIMPLIFY | Show the suggested multiplier next to the forecast; not applied automatically | Applying it during a stay is a harder rule | Plain `if` |
 | F8.1 | SIMPLIFY | Scheduler sends one reminder when a start is ≤ 15 min away, and a notice on expiry (console) | The "reminder" box of 6.2 | `Set` remembers who was already reminded |
@@ -143,7 +143,7 @@ Tests that follow a whole state change use the real in-memory repositories.
 | 4 ✅ | **M4**: `ReservationRepository`, `SimulatedClock` (already added in step 3), `SchedulerService`, search + forecast, reserve/cancel, expiry, reminders | 4 (part) |
 | 5 ✅ | **M5**: `SessionRepository`, entry/exit by plate, visitor ticket, car parked by the simulator, payment before the barrier opens, manual barrier | 4, 5 |
 | 6 ✅ | **M6**: payment menu, invoice, revenue records | 2, 7 |
-| 7 | **M7**: statistics screen, revenue today/total, forecast + suggested price, sample history | — |
+| 7 ✅ | **M7**: statistics screen, revenue today/total, forecast + suggested price, sample history | — |
 | 8 | **M8**: alert list for agents, driver messages, check every trigger | — |
 | 9 | README (build/run, demo scenario, feature → class table) + likely teacher questions | — |
 

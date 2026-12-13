@@ -24,9 +24,9 @@ public class ConsoleView {
         System.out.println("           D disabled  E electric  M motorbike   (spot id = L1-A-03)");
 
         // The spots come sorted by id, so all the spots of a zone are next to each other
-        List<String> zones = spots.stream().map(ConsoleView::zoneOf).distinct().toList();
+        List<String> zones = spots.stream().map(ParkingSpot::getZoneId).distinct().toList();
         for (String zone : zones) {
-            List<ParkingSpot> spotsOfZone = spots.stream().filter(s -> zoneOf(s).equals(zone)).toList();
+            List<ParkingSpot> spotsOfZone = spots.stream().filter(s -> s.getZoneId().equals(zone)).toList();
             long free = spotsOfZone.stream().filter(ParkingSpot::isFree).count();
             StringBuilder line = new StringBuilder();
             for (ParkingSpot spot : spotsOfZone) {
@@ -78,10 +78,6 @@ public class ConsoleView {
     }
 
     /** "L1-A" for the spot L1-A-03. */
-    private static String zoneOf(ParkingSpot spot) {
-        return "L" + spot.getLevel() + "-" + spot.getZone();
-    }
-
     /** "[R]03 " = spot number 3, reserved, standard type. */
     private static String cell(ParkingSpot spot) {
         String state = switch (spot.getStatus()) {
