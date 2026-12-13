@@ -32,7 +32,7 @@ public class AccessServiceImpl implements AccessService {
     @Override
     public ParkingSession.Active enter(String plate, LocalDateTime now) {
         reservationService.checkIn(plate);                                      // consume reservation if any
-        boolean known = userService.findByPlate(plate).isPresent();             // "Plate known?"
+        boolean known = userService.findUserByPlate(plate).isPresent();         // "Plate known?"
         String ticket = (known ? "S" : "T") + tickets.incrementAndGet();        // T = visitor ticket (F5.2)
         var session = new ParkingSession.Active(ticket, plate, now, !known);
         activeByPlate.put(plate, session);

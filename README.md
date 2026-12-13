@@ -12,7 +12,7 @@ Requirements: JDK 21+ (`JAVA_HOME` must point to it). Maven is not needed: the
 Maven Wrapper (`mvnw` / `mvnw.cmd`) downloads Maven 3.9.9 on first run.
 
 ```bash
-./mvnw test                                     # run the 12 unit tests
+./mvnw test                                     # run the unit tests
 ./mvnw compile exec:java -Dexec.args="--demo"   # scripted scenario (workflows 6.1 and 6.2)
 ./mvnw compile exec:java                        # interactive menu
 ```
@@ -35,10 +35,16 @@ Layered, as in the course examples (work in progress, see `PLAN.md` and `STATUS.
 | Package | Content |
 |---|---|
 | `model` | records, enums, sealed interfaces, `ParkingSpot`, `ParkingLot` |
+| `repository` | storage interfaces (`UserRepository`, …) |
+| `repository.impl` | in-memory versions (`InMemoryUserRepository`, …) |
 | `service` | one interface per module (`UserService`, …) |
 | `service.impl` | their implementations (`UserServiceImpl`, …) |
-| `controller` | `ConsoleController`: the console menu |
+| `controller` | console menus: `MainController`, `DriverController`, `AgentController`, `AdminController`; `ConsoleView` prints; `DemoScenario` = `--demo` |
+| `config` | `SampleData`: accounts loaded at startup |
 | (root) | `SmartParkApplication`: `main`, creates the objects |
+
+Sample accounts: `admin@smartpark.tn / admin123`, `agent@smartpark.tn / agent123`,
+`sami@mail.tn / sami123` (driver, plate `123 TU 4567`).
 
 ## Modules
 

@@ -5,8 +5,8 @@
 | Step | State | Tests | Notes |
 |---|---|---|---|
 | 0. Restructure in the teacher's style | ✅ done 2026-12-13 | 12 / 12 pass | No logic change: the `--demo` output is identical, line for line, to before |
-| 1. M1 Users & authentication | next | | |
-| 2. M2 Parking infrastructure | | | |
+| 1. M1 Users & authentication | ✅ done 2026-12-13 | 25 / 25 pass | Login + one menu per role; checked with a scripted console session |
+| 2. M2 Parking infrastructure | next | | |
 | 3. M3 Sensors | | | |
 | 4. M4 Reservation | | | |
 | 5. M5 Access control | | | |
@@ -14,6 +14,40 @@
 | 7. M7 Analytics | | | |
 | 8. M8 Notifications | | | |
 | 9. README + teacher Q&A | | | |
+
+### Features now (only the ones changed since the audit; the rest are as in §5 below)
+
+| Code | Status | Where |
+|---|---|---|
+| F1.1 Create a driver account | DONE | Main menu 2 → `UserService.saveUser` (checks in the `User` record) |
+| F1.2 Log in / log out | DONE | Main menu 3 → `UserService.login`; menu 0 = log out |
+| F1.3 Manage vehicles | DONE (simplified: add a plate) | Driver menu 2 → `UserService.addPlate`, `User.withPlate` |
+| F1.4 Staff accounts and roles | DONE (simplified: create + list, no role change) | Admin menu 11, 12 |
+
+### Bugs from the audit (§3)
+
+| # | State |
+|---|---|
+| 1 Menu crash | ✅ fixed in step 1: `MenuController.loop` catches the error and prints its message. The demo runs only with `--demo`, always on fresh data |
+| 6 `createStaff` overwrote an account | ✅ fixed in step 1: every account goes through `saveUser`, which refuses a used email or plate |
+| 2, 3, 4, 5, 7, 8 | open, fixed in the steps listed in `PLAN.md` §5 |
+
+### Step 1 changes (M1)
+- `User` record: `id`, `firstName`, `lastName`, `email`, `phone`, `password`, `role`, `plates`.
+  Its compact constructor applies the rules of the course's `User` entity (names 2–50 characters,
+  valid email, phone pattern) and normalizes plates (`" 123 tu 4567"` → `"123 TU 4567"`).
+- New `UserRepository` + `InMemoryUserRepository` (gives ids like a database IDENTITY column).
+- `UserService`: `findAllUsers`, `findUserByPlate`, `saveUser`, `login`, `addPlate`, in her style.
+  A plate can belong to one account only.
+- Controllers: `MenuController` (parent class with the common loop), `MainController`,
+  `DriverController`, `AgentController`, and `AdminController extends AgentController` (an admin
+  has every right of an agent). `ConsoleView` prints, `DemoScenario` holds the `--demo`.
+  `ConsoleController` is removed.
+- `config/SampleData`: admin, agent, driver accounts; their logins are printed at startup.
+- `Role.includes` removed (the inheritance of the admin menu does that job).
+- Tests: `UserTest` (4), `InMemoryUserRepositoryTest` (3), `UserServiceImplTest` (6, with Mockito).
+- `pom.xml`: Mockito 5.11.0 (test). Surefire runs with `-XX:+EnableDynamicAgentLoading` to hide
+  the JDK 21 warning that Mockito causes.
 
 ### Step 0 changes
 - Packages by layer: `model` (12 classes), `service` (7 interfaces), `service.impl`

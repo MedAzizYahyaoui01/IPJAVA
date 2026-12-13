@@ -58,7 +58,7 @@ tn.epi.smartparking
 | F1.1 | KEEP | Register a driver: name, email, phone, password, first plate | A plate must be "known" at the barrier (6.1) | `User` record, validation in the compact constructor, exception on duplicate email |
 | F1.2 | KEEP | Log in / log out; the menu depends on the role | The 4 actors need different menus | `Optional<User>` login (her `findUserById` style), `switch` on the `Role` enum |
 | F1.3 | SIMPLIFY | Driver adds a plate (no other profile edits) | Plates are the only profile data the workflows use | Records are immutable: a *new* `User` is built and saved |
-| F1.4 | SIMPLIFY | Admin creates an agent or admin account; no role change | Enough to show the roles | Enum; `Role.includes` = admin inherits agent rights (spec §5) |
+| F1.4 | SIMPLIFY | Admin creates an agent or admin account; no role change | Enough to show the roles | Enum; inheritance: `AdminController extends AgentController` = admin inherits agent rights (spec §5) |
 | F2.1 | SIMPLIFY | One car park created at startup (2 levels × 2 zones × 5 spots), no editing | Editing levels/zones is plain CRUD with no new idea | Existing `demo()` builder: loops + arrow `switch` |
 | F2.2 | KEEP | Admin adds / removes a spot with a type (remove only if FREE or OUT_OF_SERVICE) | Small, and uses the repository | `SpotType` enum, repository interface (DIP) |
 | F2.3 | SIMPLIFY | One `Tariff`; admin views it and sets a new hourly rate / daily cap. No subscription tariff | Subscriptions are dropped (F6.4) | Record: "changing" it = creating a new one |
@@ -74,7 +74,7 @@ tn.epi.smartparking
 | F5.1 | KEEP | Plate typed at the entry barrier. Known plate (account or valid reservation) → barrier opens, session starts, simulator parks the car. Fixes bugs 4 and 5 | Workflow 6.1 | `ParkingSession.Active` record (sealed), `Optional` |
 | F5.2 | KEEP | Unknown plate → visitor ticket `T…` | The "no" branch of 6.1 | Same |
 | F5.3 | KEEP | Plate typed at the exit: fee → **payment required** → barrier opens → spot FREE → invoice | End of 6.1 (today exit does not wait for payment) | `ParkingSession.Closed` record, record pattern on Active/Closed |
-| F5.4 | SIMPLIFY | Agent "open barrier manually" prints and logs a message | There is no real barrier | Role check with `Role.includes` |
+| F5.4 | SIMPLIFY | Agent "open barrier manually" prints and logs a message | There is no real barrier | An agent menu option, so admins get it by inheritance |
 | F6.1 | KEEP | Existing fee rule + fix the 24 h cap bug (bug 2) | The most "business" part, already tested | `java.time`, loop; JUnit tests |
 | F6.2 | KEEP | Fake payment: card always accepted, cash refused if too little (gives change), wallet for registered drivers only | Her own sealed `Payment` example | Sealed interface + record patterns + `when` guard (already there) |
 | F6.3 | SIMPLIFY | Invoice text printed at the exit (number, plate, times, amount, method); "sent" = console | No email in scope | `String.formatted` (fixes bug 7) |
@@ -137,7 +137,7 @@ Tests that follow a whole state change use the real in-memory repositories.
 | Step | Content | Bugs fixed |
 |---|---|---|
 | 0 ✅ | Move the existing classes into `model` / `service` + `service.impl` / `controller` (no logic change), remove the unused H2 dependency, rewrite the tests in her style. The 12 tests stay green | — |
-| 1 | **M1**: `UserRepository`, phone field, login/logout, menu per role, register, add a plate, create staff, sample accounts | 1, 6 |
+| 1 ✅ | **M1**: `UserRepository`, phone field, login/logout, menu per role, register, add a plate, create staff, sample accounts | 1, 6 |
 | 2 | **M2**: `SpotRepository` + `ParkingService` (replaces `ParkingLot`), state machine, out of / back in service, add/remove spot, tariff, live map per zone | 3 (part) |
 | 3 | **M3**: `SensorSimulator` + simulator menu, OUT_OF_SERVICE ignores the sensor | 3, 8 |
 | 4 | **M4**: `ReservationRepository`, `SimulatedClock`, `SchedulerService`, search + forecast, reserve/cancel, expiry, reminders | 4 (part) |
