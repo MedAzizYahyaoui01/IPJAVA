@@ -12,6 +12,7 @@ import tn.epi.smartparking.repository.impl.InMemorySpotRepository;
 import tn.epi.smartparking.service.NotificationService;
 import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.ReservationService;
+import tn.epi.smartparking.simulation.SimulatedClock;
 
 import java.time.LocalDateTime;
 import java.util.Set;
@@ -38,7 +39,7 @@ class ReservationServiceImplTest {
     void setUp() {
         parkingService = new ParkingServiceImpl(new InMemorySpotRepository());
         parkingService.addSpot(1, "A", 3, SpotType.STANDARD);
-        notificationService = new NotificationServiceImpl();
+        notificationService = new NotificationServiceImpl(new SimulatedClock(eight));
         reservationService = new ReservationServiceImpl(new InMemoryReservationRepository(), parkingService,
                 notificationService);
     }
@@ -52,6 +53,16 @@ class ReservationServiceImplTest {
         assertThat(reservation.id()).isEqualTo(1L);
         assertThat(reservation.heldUntil()).isEqualTo(nine.plusMinutes(15));
         assertThat(statusOf("L1-A-03")).isEqualTo(SpotStatus.RESERVED);
+    }
+
+    @Test
+    void reserve_shouldSendTheConfirmationToTheDriver() {
+        // Act
+        reservationService.reserve(lina, "456 TU 7890", "L1-A-03", nine, eight);
+
+        // Assert
+        assertThat(notificationService.findMessagesOf("lina@mail.tn")).singleElement()
+                .satisfies(n -> assertThat(n.text()).isEqualTo("Reservation #1: spot L1-A-03 at 09:00, held until 09:15"));
     }
 
     @Test
@@ -90,7 +101,7 @@ class ReservationServiceImplTest {
         assertThat(expiredAt0915).isEqualTo(0);
         assertThat(expiredAt0916).isEqualTo(1);
         assertThat(statusOf("L1-A-03")).isEqualTo(SpotStatus.FREE);
-        assertThat(notificationService.sent()).anyMatch(m -> m.contains("lina@mail.tn") && m.contains("expired"));
+        assertThat(notificationService.findMessagesOf("lina@mail.tn")).anyMatch(n -> n.text().contains("expired"));
     }
 
     @Test
@@ -132,7 +143,7 @@ class ReservationServiceImplTest {
         }
 
         // Assert
-        assertThat(notificationService.sent()).filteredOn(m -> m.contains("Reminder")).hasSize(1);
+        assertThat(notificationService.findMessagesOf("lina@mail.tn")).filteredOn(n -> n.text().contains("Reminder")).hasSize(1);
     }
 
     @Test
@@ -156,9 +167,10 @@ class ReservationServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> reservationService.cancel(reservation.id(), sami));
         assertThat(statusOf("L1-A-03")).isEqualTo(SpotStatus.RESERVED);
 
-        // Act + Assert: an agent can
+        // Act + Assert: an agent can, and Lina is told
         reservationService.cancel(reservation.id(), agent);
         assertThat(statusOf("L1-A-03")).isEqualTo(SpotStatus.FREE);
+        assertThat(notificationService.findMessagesOf("lina@mail.tn")).anyMatch(n -> n.text().contains("is cancelled"));
     }
 
     private SpotStatus statusOf(String spotId) {

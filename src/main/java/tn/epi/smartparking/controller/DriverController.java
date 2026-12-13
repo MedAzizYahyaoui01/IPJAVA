@@ -5,6 +5,7 @@ import tn.epi.smartparking.model.Reservation;
 import tn.epi.smartparking.model.SpotType;
 import tn.epi.smartparking.model.User;
 import tn.epi.smartparking.service.AnalyticsService;
+import tn.epi.smartparking.service.NotificationService;
 import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.ReservationService;
 import tn.epi.smartparking.service.UserService;
@@ -26,17 +27,19 @@ public class DriverController extends MenuController {
     private final ParkingService parkingService;
     private final ReservationService reservationService;
     private final AnalyticsService analyticsService;
+    private final NotificationService notificationService;
     private final SimulatedClock clock;
     private User driver;     // the logged-in driver (replaced when the account changes)
 
     public DriverController(Scanner scanner, UserService userService, ParkingService parkingService,
                             ReservationService reservationService, AnalyticsService analyticsService,
-                            SimulatedClock clock) {
+                            NotificationService notificationService, SimulatedClock clock) {
         super(scanner);
         this.userService = userService;
         this.parkingService = parkingService;
         this.reservationService = reservationService;
         this.analyticsService = analyticsService;
+        this.notificationService = notificationService;
         this.clock = clock;
     }
 
@@ -57,6 +60,7 @@ public class DriverController extends MenuController {
                 4. Cancel a reservation
                 5. My account
                 6. Add a plate
+                7. My messages
                 0. Log out""".formatted(driver.fullName(), clock.now().toLocalTime()));
     }
 
@@ -69,6 +73,7 @@ public class DriverController extends MenuController {
             case "4" -> cancelReservation();
             case "5" -> ConsoleView.printUser(driver);
             case "6" -> addPlate();
+            case "7" -> ConsoleView.printNotifications("Your messages", notificationService.findMessagesOf(driver.email()));
             default -> {
                 return false;
             }

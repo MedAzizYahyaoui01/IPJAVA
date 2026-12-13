@@ -144,7 +144,7 @@ Tests that follow a whole state change use the real in-memory repositories.
 | 5 ✅ | **M5**: `SessionRepository`, entry/exit by plate, visitor ticket, car parked by the simulator, payment before the barrier opens, manual barrier | 4, 5 |
 | 6 ✅ | **M6**: payment menu, invoice, revenue records | 2, 7 |
 | 7 ✅ | **M7**: statistics screen, revenue today/total, forecast + suggested price, sample history | — |
-| 8 | **M8**: alert list for agents, driver messages, check every trigger | — |
+| 8 ✅ | **M8**: alert list for agents, driver messages, check every trigger | — |
 | 9 | README (build/run, demo scenario, feature → class table) + likely teacher questions | — |
 
 After each step: compile, run the tests, update `STATUS.md`, give a short summary, and wait for "next".

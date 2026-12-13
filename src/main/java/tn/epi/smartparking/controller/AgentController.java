@@ -4,6 +4,7 @@ import tn.epi.smartparking.model.ParkingSpot;
 import tn.epi.smartparking.model.User;
 import tn.epi.smartparking.service.AccessService;
 import tn.epi.smartparking.service.AnalyticsService;
+import tn.epi.smartparking.service.NotificationService;
 import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.ReservationService;
 
@@ -20,15 +21,18 @@ public class AgentController extends MenuController {
     protected final ReservationService reservationService;
     protected final AccessService accessService;
     protected final AnalyticsService analyticsService;
+    protected final NotificationService notificationService;
     protected User staff;     // the logged-in agent or admin
 
     public AgentController(Scanner scanner, ParkingService parkingService, ReservationService reservationService,
-                           AccessService accessService, AnalyticsService analyticsService) {
+                           AccessService accessService, AnalyticsService analyticsService,
+                           NotificationService notificationService) {
         super(scanner);
         this.parkingService = parkingService;
         this.reservationService = reservationService;
         this.accessService = accessService;
         this.analyticsService = analyticsService;
+        this.notificationService = notificationService;
     }
 
     /** Shows the menu until the agent logs out. */
@@ -53,7 +57,8 @@ public class AgentController extends MenuController {
                 4. Reservations
                 5. Cancel a reservation
                 6. Open the barrier manually
-                7. Statistics and forecast""");
+                7. Statistics and forecast
+                8. Alerts""");
     }
 
     @Override
@@ -66,6 +71,7 @@ public class AgentController extends MenuController {
             case "5" -> cancelReservation();
             case "6" -> openBarrierManually();
             case "7" -> showStatistics();
+            case "8" -> ConsoleView.printNotifications("Alerts for the agents", notificationService.findAgentAlerts());
             default -> {
                 return false;
             }

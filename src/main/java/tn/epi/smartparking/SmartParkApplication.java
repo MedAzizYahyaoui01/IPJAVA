@@ -51,6 +51,11 @@ import java.util.Scanner;
 public class SmartParkApplication {
 
     public static void main(String[] args) {
+        boolean demo = args.length > 0 && args[0].equals("--demo");
+
+        // The simulated clock: now, or the fixed morning of the demo
+        SimulatedClock clock = new SimulatedClock(demo ? DemoScenario.START : LocalDateTime.now());
+
         // Repositories (in memory)
         UserRepository userRepository = new InMemoryUserRepository();
         SpotRepository spotRepository = new InMemorySpotRepository();
@@ -58,7 +63,7 @@ public class SmartParkApplication {
         SessionRepository sessionRepository = new InMemorySessionRepository();
 
         // Services
-        NotificationService notificationService = new NotificationServiceImpl();
+        NotificationService notificationService = new NotificationServiceImpl(clock);
         ParkingService parkingService = new ParkingServiceImpl(spotRepository);
         AnalyticsService analyticsService = new AnalyticsServiceImpl(parkingService, sessionRepository);
         UserService userService = new UserServiceImpl(userRepository);
@@ -70,27 +75,26 @@ public class SmartParkApplication {
         SensorService sensorService = new SensorServiceImpl(parkingService, reservationService, notificationService,
                 analyticsService);
 
-        // Simulation: the clock, the scheduler that it drives, and the sensors
-        SimulatedClock clock = new SimulatedClock(LocalDateTime.now());
+        // Simulation: the scheduler driven by the clock, and the sensors
         SchedulerService schedulerService = new SchedulerServiceImpl(clock, reservationService, analyticsService);
         SensorSimulator sensorSimulator = new SensorSimulator(sensorService, clock);
 
         SampleData.load(userService, parkingService, analyticsService, clock.now().toLocalDate());
 
-        if (args.length > 0 && args[0].equals("--demo")) {
-            new DemoScenario(parkingService, userService, reservationService, accessService,
-                    sensorService, billingService, analyticsService).run();
+        if (demo) {
+            new DemoScenario(clock, parkingService, userService, reservationService, accessService,
+                    sensorService, billingService, analyticsService, notificationService).run();
             return;
         }
 
         // Controllers: one menu per actor, all reading the same keyboard
         Scanner scanner = new Scanner(System.in);
         DriverController driverController = new DriverController(scanner, userService, parkingService,
-                reservationService, analyticsService, clock);
+                reservationService, analyticsService, notificationService, clock);
         AgentController agentController = new AgentController(scanner, parkingService, reservationService,
-                accessService, analyticsService);
+                accessService, analyticsService, notificationService);
         AdminController adminController = new AdminController(scanner, parkingService, reservationService,
-                accessService, analyticsService, userService, billingService, clock);
+                accessService, analyticsService, notificationService, userService, billingService, clock);
         SimulatorController simulatorController = new SimulatorController(scanner, sensorSimulator,
                 parkingService, clock);
         MainController mainController = new MainController(scanner,

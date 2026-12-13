@@ -9,6 +9,7 @@ import tn.epi.smartparking.model.Money;
 import tn.epi.smartparking.service.AccessService;
 import tn.epi.smartparking.service.AnalyticsService;
 import tn.epi.smartparking.service.BillingService;
+import tn.epi.smartparking.service.NotificationService;
 import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.ReservationService;
 import tn.epi.smartparking.service.UserService;
@@ -29,8 +30,9 @@ public class AdminController extends AgentController {
 
     public AdminController(Scanner scanner, ParkingService parkingService, ReservationService reservationService,
                            AccessService accessService, AnalyticsService analyticsService,
+                           NotificationService notificationService,
                            UserService userService, BillingService billingService, SimulatedClock clock) {
-        super(scanner, parkingService, reservationService, accessService, analyticsService);
+        super(scanner, parkingService, reservationService, accessService, analyticsService, notificationService);
         this.userService = userService;
         this.billingService = billingService;
         this.clock = clock;

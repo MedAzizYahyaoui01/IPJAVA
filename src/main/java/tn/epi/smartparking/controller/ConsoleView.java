@@ -1,6 +1,7 @@
 package tn.epi.smartparking.controller;
 
 import tn.epi.smartparking.model.Money;
+import tn.epi.smartparking.model.Notification;
 import tn.epi.smartparking.model.ParkingSpot;
 import tn.epi.smartparking.model.Reservation;
 import tn.epi.smartparking.model.SpotStatus;
@@ -19,6 +20,14 @@ public class ConsoleView {
      * F3.2 - One line per level and zone, then the number of spots in each state. Example:
      * <pre>  L1-A  (4 free)  [ ]01D [ ]02E [R]03  [ ]04  [ ]05</pre>
      */
+    public static void printNotifications(String title, List<Notification> notifications) {
+        System.out.println(title + " (" + notifications.size() + ")");
+        if (notifications.isEmpty()) {
+            System.out.println("  Nothing yet.");
+        }
+        notifications.forEach(n -> System.out.println("  " + n));
+    }
+
     public static void printLiveMap(List<ParkingSpot> spots) {
         System.out.println("\nLive map   [ ] free  [R] reserved  [X] occupied  [#] out of service");
         System.out.println("           D disabled  E electric  M motorbike   (spot id = L1-A-03)");

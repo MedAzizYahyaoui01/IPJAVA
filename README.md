@@ -58,7 +58,7 @@ Sample accounts: `admin@smartpark.tn / admin123`, `agent@smartpark.tn / agent123
 | M5 | Access control | `ParkingSession` (sealed), `AccessService` |
 | M6 | Billing & payment | `Tariff` (record), `PaymentMethod` (sealed), `BillingService`, `Money`, `ParkingSession.Closed.invoice()` |
 | M7 | Analytics & prediction | `Snapshot` (record), `AnalyticsService` (occupancy, forecast, suggested price, revenue), `SampleData` history |
-| M8 | Notifications | `NotificationService` |
+| M8 | Notifications | `Notification` (record), `NotificationService` (driver messages, agent alerts, both kept with their time) |
 
 ## Actors
 

@@ -12,8 +12,8 @@
 | 5. M5 Access control | ✅ done 2026-12-13 | 64 / 64 pass | Entry → spot → exit → payment → barrier; checked with a scripted session and the demo |
 | 6. M6 Billing & payment | ✅ done 2026-12-13 | 70 / 70 pass | Card, cash, wallet; invoice; bugs 2 and 7 fixed; checked with the demo and a scripted session |
 | 7. M7 Analytics | ✅ done 2026-12-13 | 76 / 76 pass | Statistics screen (agent), revenue report (admin), 7 days of sample history; checked with the demo and a scripted session |
-| 8. M8 Notifications | next | | |
-| 9. README + teacher Q&A | | | |
+| 8. M8 Notifications | ✅ done 2026-12-13 | 79 / 79 pass | Alerts list (agent), messages (driver), every trigger checked; demo and a scripted session |
+| 9. README + teacher Q&A | next | | |
 
 ### Features now (only the ones changed since the audit; the rest are as in §5 below)
 
@@ -45,8 +45,26 @@
 | F7.2 Revenue report per period | DONE | Admin menu 16 (first and last day, Enter = today) → `AnalyticsService.revenueBetween`, `totalRevenue`, from the closed sessions |
 | F7.3 Availability forecast | DONE | Agent menu 7 and driver search → `AnalyticsService.forecast` = average of the snapshots at that hour (sample history + one snapshot per simulated hour + one per sensor event) |
 | F7.4 Dynamic pricing | DONE (suggested only, not applied) | Agent menu 7 → `AnalyticsService.suggestedMultiplier`: x1.5 from 80 %, x1.2 from 60 % |
-| F8.1 Driver reminders | DONE (console) | `SchedulerService` → `ReservationService.sendReminders`, once per reservation, 15 min before the start |
+| F8.1 Driver messages | DONE (console, kept) | Printed when sent; driver menu 7 "My messages" → `NotificationService.findMessagesOf`. Triggers: see the table below |
+| F8.2 Agent alerts | DONE (console, kept; "barrier blocked" dropped) | Printed when sent; agent menu 8 "Alerts" → `NotificationService.findAgentAlerts`. Triggers: see the table below |
 | F3.2 Live map | DONE | Menu option 1 everywhere → `ConsoleView.printLiveMap`: one line per level and zone, free count per zone |
+
+### Every message trigger (M8, checked in step 8)
+
+Each message has the time of the simulated clock (`Notification` record).
+
+| To | When | Sent by | Test |
+|---|---|---|---|
+| Driver | Reservation confirmed | `ReservationServiceImpl.reserve` | `ReservationServiceImplTest.reserve_shouldSendTheConfirmationToTheDriver` |
+| Driver | Reminder, 15 min before the start (once) | `SchedulerService` → `ReservationServiceImpl.sendReminders` | `ReservationServiceImplTest.sendReminders_shouldRemindOnlyOnce_whenCalledEveryMinute` |
+| Driver | Reservation expired (no-show after 15 min) | `SchedulerService` → `ReservationServiceImpl.expireOverdue` | `ReservationServiceImplTest.expireOverdue_shouldFreeSpotAndTellDriver_whenDriverDoesNotComeWithin15Minutes` |
+| Driver | Reservation cancelled (by the driver or an agent) | `ReservationServiceImpl.cancel` | `ReservationServiceImplTest.cancel_shouldRefuseAnotherDriver_butAllowAnAgent` |
+| Driver | Reservation cancelled: the spot's sensor broke | `SensorServiceImpl.handle` → `ReservationServiceImpl.cancelReservationOn` | `SensorServiceImplTest.handle_shouldCancelTheReservationAndTellTheDriver_whenAReservedSpotBreaks` |
+| Driver | Invoice at the exit | `AccessServiceImpl.exit` | `AccessServiceImplTest.exit_shouldAcceptTheOwnersWallet_andSendTheInvoice` |
+| Agents | Sensor fault | `SensorServiceImpl.handle` | `SensorServiceImplTest.handle_shouldPutSpotOutOfServiceAndAlertAgents_whenSensorFails` |
+| Agents | Car park FULL (once, when it becomes full) | `SensorServiceImpl.handle` | `SensorServiceImplTest.handle_shouldAlertFullOnlyOnce_whenCarParkStaysFull`, `handle_shouldAlertFullAgain_whenAnAgentReopenedASpotInBetween` |
+| Agents | Barrier opened by hand | `AccessServiceImpl.openBarrierManually` | `AccessServiceImplTest.openBarrierManually_shouldTellTheAgents` |
+| Agents | Barrier blocked | — dropped: there is no barrier hardware. A refused payment keeps the barrier closed and is shown at the pay station | — |
 
 ### Bugs from the audit (§3)
 
@@ -65,6 +83,22 @@
 - ~~Step 4: closing a reserved spot~~ ✅ solved in step 4: an agent must cancel the reservation first (the driver is told); a sensor fault on a reserved spot cancels it and tells the driver.
 - ~~Step 5: tell a driver with a reservation where their spot is~~ ✅ done in step 5.
 - ~~Step 6 (bug 7): prices print with a comma~~ ✅ fixed in step 6.
+
+### Step 8 changes (M8)
+- New record `model/Notification` (time, to, text). `to` is a driver email, or `AGENTS` for an
+  alert. `toString()` gives one line, e.g. `26/10 09:30 [AGENT ALERT] Sensor fault on L2-A-05: no signal`.
+- `NotificationServiceImpl` gets the `SimulatedClock` (the time of each message) and keeps a
+  `List<Notification>`. New methods: `findAllNotifications`, `findAgentAlerts`, `findMessagesOf(email)`
+  (a stream `filter`). The method names that send did not change, so no service had to change.
+- Agent menu 8 "Alerts", driver menu 7 "My messages" (`ConsoleView.printNotifications`).
+- The clock is created first in `SmartParkApplication`, so the notification service can use it.
+  In `--demo` it starts at `DemoScenario.START` (26/10 08:30) and the demo moves it forward
+  with `at(hh, mm)`, so the times of the messages match the story. The sample history is
+  then the 7 days before the demo day. The demo ends with the alert list and Lina's messages.
+- Every trigger was checked (table above); 1 test was missing (the booking confirmation) and is added.
+- Tests: `NotificationServiceImplTest` (2): alert list with the clock time, a driver's messages
+  only; `ReservationServiceImplTest` +1 (confirmation) and the agent cancel test also checks
+  the message. The other tests use `findAgentAlerts` / `findMessagesOf` instead of `sent()`.
 
 ### Step 7 changes (M7)
 - `AnalyticsServiceImpl` now also gets the `SessionRepository`: the revenue is the sum of the fees

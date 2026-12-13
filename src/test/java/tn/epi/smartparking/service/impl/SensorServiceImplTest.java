@@ -14,6 +14,7 @@ import tn.epi.smartparking.service.NotificationService;
 import tn.epi.smartparking.service.ParkingService;
 import tn.epi.smartparking.service.ReservationService;
 import tn.epi.smartparking.service.SensorService;
+import tn.epi.smartparking.simulation.SimulatedClock;
 
 import java.time.LocalDateTime;
 import java.util.Set;
@@ -35,7 +36,7 @@ class SensorServiceImplTest {
         parkingService = new ParkingServiceImpl(new InMemorySpotRepository());
         parkingService.addSpot(1, "A", 4, SpotType.STANDARD);
         parkingService.addSpot(2, "B", 1, SpotType.DISABLED);
-        notificationService = new NotificationServiceImpl();
+        notificationService = new NotificationServiceImpl(new SimulatedClock(now));
         reservationService = new ReservationServiceImpl(new InMemoryReservationRepository(), parkingService,
                 notificationService);
         sensorService = new SensorServiceImpl(parkingService, reservationService, notificationService,
@@ -60,7 +61,7 @@ class SensorServiceImplTest {
 
         // Assert
         assertThat(statusOf("L2-B-01")).isEqualTo(SpotStatus.OUT_OF_SERVICE);
-        assertThat(notificationService.sent()).anyMatch(m -> m.contains("Sensor fault"));
+        assertThat(notificationService.findAgentAlerts()).anyMatch(n -> n.text().contains("Sensor fault on L2-B-01"));
     }
 
     @Test
@@ -116,7 +117,7 @@ class SensorServiceImplTest {
         // Assert
         assertThat(statusOf("L1-A-04")).isEqualTo(SpotStatus.OUT_OF_SERVICE);
         assertThat(reservationService.findAllReservations()).isEmpty();
-        assertThat(notificationService.sent()).anyMatch(m -> m.contains("lina@mail.tn") && m.contains("out of order"));
+        assertThat(notificationService.findMessagesOf("lina@mail.tn")).anyMatch(n -> n.text().contains("out of order"));
     }
 
     @Test
@@ -155,7 +156,7 @@ class SensorServiceImplTest {
     }
 
     private long fullAlerts() {
-        return notificationService.sent().stream().filter(m -> m.contains("FULL")).count();
+        return notificationService.findAgentAlerts().stream().filter(n -> n.text().contains("FULL")).count();
     }
 
     private SpotStatus statusOf(String spotId) {
