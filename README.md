@@ -24,10 +24,12 @@ Wrapper (`mvnw`, `mvnw.cmd`) downloads Maven 3.9.9 the first time.
 
 | What | Git Bash, Linux, macOS | Windows cmd / PowerShell |
 |---|---|---|
-| Run the 79 tests | `./mvnw test` | `mvnw.cmd test` |
-| Interactive menus | `./mvnw -q compile exec:java` | `mvnw.cmd -q compile exec:java` |
-| Scripted demo (backup) | `./mvnw -q compile exec:java -Dexec.args="--demo"` | `mvnw.cmd -q compile exec:java "-Dexec.args=--demo"` |
-| One test class | `./mvnw test -Dtest=BillingServiceImplTest` | `mvnw.cmd test -Dtest=BillingServiceImplTest` |
+| Run the 79 tests | `./mvnw test` | `.\mvnw.cmd test` |
+| Interactive menus | `./mvnw -q compile exec:java` | `.\mvnw.cmd -q compile exec:java` |
+| Scripted demo (backup) | `./mvnw -q compile exec:java -Dexec.args="--demo"` | `.\mvnw.cmd -q compile exec:java "-Dexec.args=--demo"` |
+| One test class | `./mvnw test -Dtest=BillingServiceImplTest` | `.\mvnw.cmd test -Dtest=BillingServiceImplTest` |
+
+In PowerShell the `.\` is required: it does not run a program from the current folder without it.
 
 **IntelliJ IDEA:** open the folder, set the project SDK to 21, run `SmartParkApplication`
 (add `--demo` in *Program arguments* for the script).
@@ -407,7 +409,7 @@ changes of each step), `COURSE_NOTES.md` (what the course covers).
 
 ## Git workflow
 
-- `main` stable · `develop` integration · `feature/<module>` per module
+- `main` stable · `develop` integration (every build step is committed on `develop`, then merged into `main`)
 - One issue per functionality (F1.1 … F8.2), labelled by module
 - Milestones: Sprint 1 (M1–M3), Sprint 2 (M4–M6), Sprint 3 (M7–M8)
 - History: one commit per build step on `develop` (`Step 0` … `Step 9`, see `git log`)

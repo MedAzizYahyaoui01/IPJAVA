@@ -102,6 +102,9 @@ Each message has the time of the simulated clock (`Notification` record).
   suggest another" box, but the driver only got the error. `DriverController.reserve` now prints
   the free spots of the same type when the chosen spot is taken (controller only, no rule change).
 - `STATUS.md`: F1.3 is driver menu 6 (was written 2).
+- After the merge into `main`: the Windows commands are `.\mvnw.cmd` (PowerShell refuses
+  `mvnw.cmd` without `.\`; checked in cmd and PowerShell), and the Git workflow line says what
+  was really done (steps on `develop`, merged into `main`; no feature branches).
 
 ### Step 8 changes (M8)
 - New record `model/Notification` (time, to, text). `to` is a driver email, or `AGENTS` for an
